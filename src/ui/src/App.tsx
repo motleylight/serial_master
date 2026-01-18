@@ -348,7 +348,7 @@ function App() {
                 !uiConfig.sidebarVisible && "overflow-hidden border-l-0"
               )}
             >
-              <div className="h-full p-2 relative">
+              <div className="flex-1 p-2 pb-0 relative min-h-0">
                 {/* Close Button Inside Panel */}
                 {/* Close Button Inside Panel - Removed as it overlaps and is redundant with the Toolbar Toggle */}
 
