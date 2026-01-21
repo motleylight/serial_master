@@ -12,9 +12,10 @@ interface CommandEditorProps {
     onLog?: (msg: string) => void;
     connected: boolean;
     wordWrap?: 'on' | 'off';
+    appendMode?: 'None' | 'CR' | 'LF' | 'CRLF';
 }
 
-export function CommandEditor({ content, setContent, onSend, onLog, connected, wordWrap = 'off' }: CommandEditorProps) {
+export function CommandEditor({ content, setContent, onSend, onLog, connected, wordWrap = 'off', appendMode = 'None' }: CommandEditorProps) {
 
     const editorRef = useRef<any>(null);
     const monacoRef = useRef<any>(null);
@@ -57,9 +58,10 @@ export function CommandEditor({ content, setContent, onSend, onLog, connected, w
         | { type: 'error'; data: string }
         | { type: 'hex'; data: Uint8Array }
         | { type: 'text'; data: Uint8Array }
+        | { type: 'text'; data: Uint8Array }
         | { type: 'script'; data: string };
 
-    const parseCommandAtLine = (model: any, lineNumber: number): ParseResult => {
+    const parseCommandAtLine = (model: any, lineNumber: number, mode: string): ParseResult => {
         const lineContent = model.getLineContent(lineNumber);
         const trimmed = lineContent.trim();
 
@@ -139,7 +141,13 @@ export function CommandEditor({ content, setContent, onSend, onLog, connected, w
 
         // 3. Fallback: Text
         if (trimmed.startsWith('```')) return { type: 'noop', data: null };
-        return { type: 'text', data: new TextEncoder().encode(trimmed) };
+
+        let textToSend = trimmed;
+        if (mode === 'CR') textToSend += '\r';
+        else if (mode === 'LF') textToSend += '\n';
+        else if (mode === 'CRLF') textToSend += '\r\n';
+
+        return { type: 'text', data: new TextEncoder().encode(textToSend) };
     };
 
     const getCommandsList = (fullContent: string): string[] => {
@@ -190,7 +198,7 @@ export function CommandEditor({ content, setContent, onSend, onLog, connected, w
         // if (!connected) return; // Allow running script logic even if disconnected? send() will fail/ignore.
 
         const model = editorRef.current.getModel();
-        const result = parseCommandAtLine(model, lineNumber);
+        const result = parseCommandAtLine(model, lineNumber, appendMode);
 
         if (result.type === 'hex') {
             onSend(result.data);
@@ -202,7 +210,7 @@ export function CommandEditor({ content, setContent, onSend, onLog, connected, w
         } else if (result.type === 'error') {
             console.warn('Command Error:', result.data);
         }
-    }, [editorRef, connected, onSend, runScript]);
+    }, [editorRef, connected, onSend, runScript, appendMode]);
 
     // --- Stale Closure Fix ---
     const executeLineRef = useRef(executeLine);

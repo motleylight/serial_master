@@ -12,6 +12,7 @@ interface CommandGridProps {
     connected: boolean;
     onAdd?: () => void;
     wordWrap?: 'on' | 'off';
+    appendMode?: 'None' | 'CR' | 'LF' | 'CRLF';
 }
 
 interface SavedCommand {
@@ -80,26 +81,28 @@ const CommandItem = ({
                 </button>
 
                 <input
-                    className="flex-1 bg-transparent border-b border-transparent hover:border-border focus:border-primary focus:outline-none px-1 py-0.5 transition-colors font-medium min-w-0"
+                    className="flex-1 bg-transparent border-b border-transparent hover:border-border focus:border-primary focus:outline-none px-1 py-0.5 transition-colors font-medium min-w-[60px]"
                     value={cmd.name}
                     onChange={(e) => onUpdate(cmd.id, 'name', e.target.value)}
                     placeholder="Name"
                 />
 
-                {cmd.isScript ? (
-                    <button
-                        onClick={() => setIsExpanded(!isExpanded)}
-                        className="p-1 text-muted-foreground hover:text-primary rounded"
-                        title={isExpanded ? "Collapse" : "Expand"}
-                    >
-                        {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                    </button>
-                ) : (
-                    <HexSwitch
-                        checked={cmd.isHex}
-                        onChange={(val) => onUpdate(cmd.id, 'isHex', val)}
-                    />
-                )}
+                <div className="flex-shrink overflow-hidden flex items-center">
+                    {cmd.isScript ? (
+                        <button
+                            onClick={() => setIsExpanded(!isExpanded)}
+                            className="p-1 text-muted-foreground hover:text-primary rounded"
+                            title={isExpanded ? "Collapse" : "Expand"}
+                        >
+                            {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                        </button>
+                    ) : (
+                        <HexSwitch
+                            checked={cmd.isHex}
+                            onChange={(val) => onUpdate(cmd.id, 'isHex', val)}
+                        />
+                    )}
+                </div>
 
                 <button
                     onClick={() => onDelete(cmd.id)}
@@ -138,7 +141,7 @@ const CommandItem = ({
 };
 
 
-export function CommandGrid({ content, setContent, onSend, onLog, connected, onAdd, wordWrap = 'off' }: CommandGridProps) {
+export function CommandGrid({ content, setContent, onSend, onLog, connected, onAdd, wordWrap = 'off', appendMode = 'None' }: CommandGridProps) {
     const [commands, setCommands] = useState<SavedCommand[]>([]);
 
     // --- Script Runner ---
@@ -329,7 +332,11 @@ export function CommandGrid({ content, setContent, onSend, onLog, connected, onA
                 }
                 data = bytes;
             } else {
-                data = new TextEncoder().encode(cmd.command);
+                let textToSend = cmd.command;
+                if (appendMode === 'CR') textToSend += '\r';
+                else if (appendMode === 'LF') textToSend += '\n';
+                else if (appendMode === 'CRLF') textToSend += '\r\n';
+                data = new TextEncoder().encode(textToSend);
             }
             onSend(data);
         } catch (e) {
