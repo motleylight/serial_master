@@ -63,7 +63,7 @@ pub fn run() {
         .manage(ScriptManager::new())
         .setup(|app| {
             let app_handle = app.handle().clone();
-            let (tx, mut rx) = tokio::sync::mpsc::channel::<Vec<u8>>(100);
+            let (tx, mut rx) = tokio::sync::mpsc::channel::<serial_util::core::serial_manager::SerialEvent>(100);
 
             // Configure SerialManager with sender
             let state = app.state::<Mutex<SerialManager>>();
@@ -71,34 +71,49 @@ pub fn run() {
             manager.set_sender(tx);
             drop(manager); // Release lock
 
-            // Retrieve ScriptManager state (it is managed, so we can get it from app)
-            // We use app.state().clone() below directly
+            // Retrieve ScriptManager state
             let script_manager = (*app.state::<ScriptManager>()).clone();
 
             // Spawn event loop
             tauri::async_runtime::spawn(async move {
-                while let Some(data) = rx.recv().await {
-                    println!("[Backend-Debug] Raw Received {} bytes: {:?}", data.len(), data);
-                    
-                    // Run Rx Hook
-                    let final_data = match script_manager.run_rx_script(data.clone()) {
-                        Ok(d) => d,
-                        Err(e) => {
-                            log::error!("Rx Hook Error: {}", e);
-                            // On error, maybe we still emit original? or drop?
-                            // Let's log and keep original for safety unless empty
-                            data
+                while let Some(event) = rx.recv().await {
+                    match event {
+                        serial_util::core::serial_manager::SerialEvent::Data { port_name, data } => {
+                            // println!("[Backend] Received {} bytes from {}", data.len(), port_name);
+                            
+                            // Run Rx Hook (Note: Rx hook might need port aware? For now global script runs on all ports?)
+                            // Assuming global script runs on data from ANY port.
+                            let final_data = match script_manager.run_rx_script(data.clone()) {
+                                Ok(d) => d,
+                                Err(e) => {
+                                    log::error!("Rx Hook Error: {}", e);
+                                    data
+                                }
+                            };
+
+                            if final_data.is_empty() {
+                                 continue;
+                            }
+
+                            // Emit event to frontend with port ID!
+                            // New Payload Structure: { id: string, data: number[] }
+                            let payload = serde_json::json!({
+                                "id": port_name,
+                                "data": final_data
+                            });
+
+                            if let Err(e) = app_handle.emit("serial-data", payload) {
+                                log::error!("Failed to emit serial-data: {}", e);
+                            }
+                        },
+                        serial_util::core::serial_manager::SerialEvent::Error { port_name, error } => {
+                             if let Err(e) = app_handle.emit("serial-error", serde_json::json!({
+                                "id": port_name,
+                                "error": error
+                            })) {
+                                log::error!("Failed to emit serial-error: {}", e);
+                            }
                         }
-                    };
-
-                    // If empty (filtered out), skip emit
-                    if final_data.is_empty() {
-                         continue;
-                    }
-
-                    // Emit event to frontend
-                    if let Err(e) = app_handle.emit("serial-data", final_data) {
-                        log::error!("Failed to emit serial-data: {}", e);
                     }
                 }
             });

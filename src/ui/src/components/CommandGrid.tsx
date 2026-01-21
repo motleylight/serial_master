@@ -157,7 +157,7 @@ export function CommandGrid({ content, setContent, onSend, onLog, connected, onA
     useEffect(() => {
         let unlisten: any = null;
         const setup = async () => {
-            unlisten = await SerialService.listen((data) => {
+            unlisten = await SerialService.listen((_portId, data) => {
                 feedData(data);
             });
         };

@@ -51,6 +51,13 @@ export interface FilesConfig {
     commands: string;
 }
 
+export type LayoutMode = 'dashboard' | 'focus' | 'split';
+
+export interface LayoutConfig {
+    mode: LayoutMode;
+    splitPanes: { portId: string | null }[]; // Persisted split pane port selections
+}
+
 export interface AppConfig {
     serial: SerialConfig;
     terminal: TerminalConfig;
@@ -58,6 +65,7 @@ export interface AppConfig {
     ui: UiConfig;
     files: FilesConfig;
     scripts: ScriptConfig;
+    layout: LayoutConfig;
 }
 
 const DEFAULT_CONFIG: AppConfig = {
@@ -92,6 +100,10 @@ const DEFAULT_CONFIG: AppConfig = {
     scripts: {
         tx: { type: null, js: '', external: '' },
         rx: { type: null, js: '', external: '' }
+    },
+    layout: {
+        mode: 'focus',
+        splitPanes: [{ portId: null }, { portId: null }]
     }
 };
 
@@ -122,7 +134,8 @@ export function useAppConfig() {
                             send: { ...prev.send, ...parsed.send },
                             ui: { ...prev.ui, ...parsed.ui },
                             files: { ...prev.files, ...parsed.files },
-                            scripts: { ...prev.scripts, ...parsed.scripts }
+                            scripts: { ...prev.scripts, ...parsed.scripts },
+                            layout: { ...prev.layout, ...parsed.layout }
                         }));
                     }
                 }
@@ -203,10 +216,12 @@ export function useAppConfig() {
         }));
     }, []);
 
-
-
-
-
+    const updateLayoutConfig = useCallback((updates: Partial<LayoutConfig>) => {
+        setConfig(prev => ({
+            ...prev,
+            layout: { ...prev.layout, ...updates }
+        }));
+    }, []);
     return {
         config,
         updateSerialConfig,
@@ -215,6 +230,7 @@ export function useAppConfig() {
         updateUiConfig,
         updateFilesConfig,
         updateScriptConfig,
+        updateLayoutConfig,
         loaded,
         saveStatus,
         saveError
