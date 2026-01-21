@@ -1,7 +1,7 @@
 import { useRef, useEffect, useState, useMemo, useCallback } from 'react';
 import { type LogData, type HighlightRange, LogEntry, type ViewMode, formatLogLine } from './LogEntry';
 import { cn } from '../../lib/utils';
-import { Trash2, Save as SaveIcon, PanelRight, Search, ChevronUp, ChevronDown, ChevronRight, WrapText, FolderOpen } from 'lucide-react';
+import { Trash2, Save as SaveIcon, PanelRight, Search, ChevronUp, ChevronDown, ChevronRight, WrapText, FolderOpen, Pilcrow } from 'lucide-react';
 import { save, open } from '@tauri-apps/plugin-dialog';
 import { writeTextFile, readTextFile } from '@tauri-apps/plugin-fs';
 import { useDebounce } from '../../hooks/useDebounce';
@@ -21,10 +21,10 @@ const ROW_HEIGHT = 24;
 const MAX_CROSS_LINES = 5;
 
 // 动态行高估算参数
-const CHAR_WIDTH = 6.0; // text-xs 等宽字体约 6px/字符
+const CHAR_WIDTH = 6.55; // text-xs 12px 字体修正 (Refined)
 const LINE_HEIGHT = 18; // 多行模式下每行高度（text-xs 12px * 1.5 行高）
 const METADATA_WIDTH = 155; // 时间戳 + 类型 + gap 占用的宽度
-const CONTENT_PADDING = 16; // 左右 padding
+const CONTENT_PADDING = 18; // 左右 padding + 滚动条预留
 
 const textDecoder = new TextDecoder();
 
@@ -42,9 +42,7 @@ const getLogText = (log: LogData): string => {
     return textDecoder.decode(log.data);
 };
 
-const normalizeLineEndings = (text: string): string => {
-    return text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-};
+
 
 // ... (keep matching functions as they are, assume context remains) ...
 // Actually replace_file_content needs context matches. I'm replacing top part.
@@ -66,7 +64,7 @@ const findSimpleMatches = (
     const needle = caseSensitive ? searchStr : searchStr.toLowerCase();
 
     for (let i = 0; i < logs.length; i++) {
-        const text = normalizeLineEndings(getLogText(logs[i]));
+        const text = getLogText(logs[i]);
         const haystack = caseSensitive ? text : text.toLowerCase();
         const highlights: HighlightRange[] = [];
 
@@ -95,7 +93,7 @@ const findSingleLineMatches = (
     const results = new Map<number, MatchResult>();
 
     for (let i = 0; i < logs.length; i++) {
-        const text = normalizeLineEndings(getLogText(logs[i]));
+        const text = getLogText(logs[i]);
         const highlights: HighlightRange[] = [];
 
         pattern.lastIndex = 0;
@@ -130,7 +128,7 @@ const findCrossLineMatches = (
 
         for (let i = start; i < Math.min(start + MAX_CROSS_LINES, logs.length); i++) {
             const lineStart = windowText.length;
-            const text = normalizeLineEndings(getLogText(logs[i]));
+            const text = getLogText(logs[i]);
             windowText += text;
             const lineEnd = windowText.length;
             lineRanges.push({ logIdx: i, start: lineStart, end: lineEnd });
@@ -192,9 +190,10 @@ interface LogRowProps {
     matchedLogIndices: number[];
     wordWrap: boolean;
     showMetadata: boolean;
+    showControlChars: boolean;
 }
 
-const LogRow = ({ index, style, logs, viewMode, matchResults, currentMatchIndex, matchedLogIndices, wordWrap, showMetadata }: RowComponentProps<LogRowProps>) => {
+const LogRow = ({ index, style, logs, viewMode, matchResults, currentMatchIndex, matchedLogIndices, wordWrap, showMetadata, showControlChars }: RowComponentProps<LogRowProps>) => {
     const log = logs[index];
     if (!log) return null;
 
@@ -212,6 +211,7 @@ const LogRow = ({ index, style, logs, viewMode, matchResults, currentMatchIndex,
             isCurrentMatch={isCurrentMatch}
             wordWrap={wordWrap}
             showMetadata={showMetadata}
+            showControlChars={showControlChars}
         />
     );
 };
@@ -222,6 +222,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
     const [viewMode, setViewMode] = useState<ViewMode>(config.hexMode ? 'HEX' : 'ASCII');
     const [wordWrap, setWordWrap] = useState(config.wordWrap);
     const [showMetadata, setShowMetadata] = useState(true);
+    const [showControlChars, setShowControlChars] = useState(false);
 
     // Sync from config (External updates)
     useEffect(() => {
@@ -300,11 +301,11 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
         }
     }, [containerWidth]);
 
-    // 当 wordWrap 或 showMetadata 切换时清空缓存
+    // 当 wordWrap 或 showMetadata 或 viewMode 切换时清空缓存
     useEffect(() => {
         heightCacheRef.current.clear();
         setListKey(k => k + 1);
-    }, [wordWrap, showMetadata]);
+    }, [wordWrap, showMetadata, viewMode]);
 
     // 估算单行内容需要的高度
     const estimateRowHeight = useCallback((log: LogData, width: number): number => {
@@ -312,7 +313,19 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
             return ROW_HEIGHT;
         }
 
-        const text = getLogText(log);
+        let textLength = 0;
+        if (typeof log.data === 'string') {
+            textLength = log.data.length;
+        } else {
+            if (viewMode === 'HEX') {
+                textLength = log.data.length * 3;
+            } else if (viewMode === 'MIXED') {
+                textLength = log.data.length * 4 + 5;
+            } else {
+                textLength = log.data.length;
+            }
+        }
+
         // 计算可用内容宽度
         const availableWidth = width - (showMetadata ? METADATA_WIDTH : 0) - CONTENT_PADDING;
         if (availableWidth <= 0) {
@@ -326,10 +339,10 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
         }
 
         // 估算需要的行数，使用更精确的行高
-        const lines = Math.ceil(text.length / charsPerLine);
+        const lines = Math.ceil(textLength / charsPerLine);
         // 多行时使用 LINE_HEIGHT，加上 8px 的上下 padding
         return Math.max(ROW_HEIGHT, lines * LINE_HEIGHT + 8);
-    }, [wordWrap, showMetadata]);
+    }, [wordWrap, showMetadata, viewMode]);
 
     // User interaction handlers for autoscroll disconnect
     // 1. Click on terminal content = user wants to inspect specific content
@@ -718,8 +731,9 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
         currentMatchIndex,
         matchedLogIndices: displayMatchedLogIndices,
         wordWrap: wordWrap,
-        showMetadata
-    }), [displayLogs, viewMode, displayMatchResults, currentMatchIndex, displayMatchedLogIndices, wordWrap, showMetadata]);
+        showMetadata,
+        showControlChars
+    }), [displayLogs, viewMode, displayMatchResults, currentMatchIndex, displayMatchedLogIndices, wordWrap, showMetadata, showControlChars]);
 
     const totalMatches = displayMatchedLogIndices.length;
 
@@ -731,7 +745,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                 <div
                     className="grid items-center px-2 py-1 gap-x-2 gap-y-1"
                     style={{
-                        gridTemplateColumns: 'auto minmax(240px,1fr) auto minmax(0,130px)',
+                        gridTemplateColumns: 'auto minmax(240px,1fr) auto auto',
                         gridTemplateRows: showReplace ? 'auto auto' : 'auto'
                     }}
                 >
@@ -902,6 +916,16 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                     <div className="flex items-center gap-2 justify-end overflow-hidden">
                         <div className="h-4 w-[1px] bg-border mx-1" />
                         <div className="flex gap-1">
+                            <button
+                                onClick={() => setShowControlChars(!showControlChars)}
+                                className={cn(
+                                    "p-1 rounded transition-colors",
+                                    showControlChars ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-black/5"
+                                )}
+                                title={showControlChars ? "Hide Control Characters" : "Show Control Characters (CR/LF)"}
+                            >
+                                <Pilcrow className="w-4 h-4" />
+                            </button>
                             <button
                                 onClick={() => updateWordWrap(!wordWrap)}
                                 className={cn(

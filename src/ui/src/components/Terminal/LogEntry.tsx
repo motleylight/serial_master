@@ -24,6 +24,7 @@ interface LogEntryProps {
     isCurrentMatch?: boolean;
     wordWrap?: boolean;
     showMetadata?: boolean;
+    showControlChars?: boolean;
 }
 
 const formatHex = (data: Uint8Array): string => {
@@ -32,14 +33,25 @@ const formatHex = (data: Uint8Array): string => {
         .join(' ');
 };
 
-const formatAscii = (data: Uint8Array): string => {
-    // Replace non-printable chars with .
+const formatAscii = (data: Uint8Array, showControlChars: boolean): string => {
     return Array.from(data)
-        .map(b => (b >= 32 && b <= 126) ? String.fromCharCode(b) : '.')
+        .map(b => {
+            if (b >= 32 && b <= 126) {
+                return String.fromCharCode(b);
+            }
+            if (showControlChars) {
+                if (b === 13) return '␍'; // CR
+                if (b === 10) return '␊'; // LF
+                return '.';
+            } else {
+                if (b === 13 || b === 10) return ' '; // Replace newline with space for cleaner look
+                return '.';
+            }
+        })
         .join('');
 };
 
-export const formatLogLine = (entry: LogData, showMetadata: boolean, mode: ViewMode): string => {
+export const formatLogLine = (entry: LogData, showMetadata: boolean, mode: ViewMode, showControlChars: boolean = true): string => {
     if (entry.type === 'SEP') {
         return '---';
     }
@@ -54,9 +66,9 @@ export const formatLogLine = (entry: LogData, showMetadata: boolean, mode: ViewM
         if (mode === 'HEX') {
             content = formatHex(entry.data);
         } else if (mode === 'ASCII') {
-            content = formatAscii(entry.data);
+            content = formatAscii(entry.data, showControlChars);
         } else {
-            content = `${formatHex(entry.data)}  |  ${formatAscii(entry.data)}`;
+            content = `${formatHex(entry.data)}  |  ${formatAscii(entry.data, showControlChars)}`;
         }
     }
 
@@ -107,7 +119,7 @@ const renderHighlightedText = (text: string, highlights?: HighlightRange[], isCu
     return result;
 };
 
-export const LogEntry = React.memo(({ entry, mode, style, index, highlights, isCurrentMatch, wordWrap = false, showMetadata = true }: LogEntryProps) => {
+export const LogEntry = React.memo(({ entry, mode, style, index, highlights, isCurrentMatch, wordWrap = false, showMetadata = true, showControlChars = false }: LogEntryProps) => {
     const date = new Date(entry.timestamp);
     const timeStr = date.toLocaleTimeString('en-GB', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' }) + `.${date.getMilliseconds().toString().padStart(3, '0')}`;
 
@@ -129,9 +141,9 @@ export const LogEntry = React.memo(({ entry, mode, style, index, highlights, isC
         if (mode === 'HEX') {
             content = formatHex(entry.data);
         } else if (mode === 'ASCII') {
-            content = formatAscii(entry.data);
+            content = formatAscii(entry.data, showControlChars);
         } else {
-            content = `${formatHex(entry.data)}  |  ${formatAscii(entry.data)}`;
+            content = `${formatHex(entry.data)}  |  ${formatAscii(entry.data, showControlChars)}`;
         }
     }
 
