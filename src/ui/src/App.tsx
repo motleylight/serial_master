@@ -204,12 +204,54 @@ function App() {
     }
   };
 
-  const handleConfigUpdate = (newConfig: SerialConfig) => {
+  const handleConfigUpdate = async (newConfig: SerialConfig) => {
+    // Capture old config BEFORE update to compare
+    const oldConfig = serialConfig;
     updateSerialConfig(newConfig);
+
     if (connected) {
-      // Hot-reload: Reconnect with new config
-      // Pass newConfig explicitly to avoid stale state
-      handleConnect(newConfig);
+      // Seamless Reconnection:
+      // 1. Don't setConnected(false) to avoid UI flickering
+      // 2. Disconnect and wait for OS to release resource
+      // 3. Connect with new config
+      try {
+        await SerialService.disconnect();
+
+        // Flush buffer so we don't lose any last messages, but keep existing logs
+        flushLogBuffer();
+
+        // If re-opening the SAME port (e.g. changing baud rate), we need a small delay 
+        // to ensure the OS and driver fully release the handle.
+        // If switching to a DIFFERENT port, we can usually proceed immediately.
+        if (oldConfig.port_name === newConfig.port_name) {
+          await new Promise(r => setTimeout(r, 10));
+        }
+
+        // Retry logic: Attempt to connect up to 3 times
+        // This acts as a fallback if the 10ms delay wasn't enough for the OS to release the handle
+        let lastError;
+        for (let i = 0; i < 3; i++) {
+          try {
+            await SerialService.connect(newConfig);
+            lastError = null;
+            break; // Success
+          } catch (e: any) {
+            lastError = e;
+            console.warn(`Connection attempt ${i + 1} failed, retrying in 100ms...`, e);
+            await new Promise(r => setTimeout(r, 100));
+          }
+        }
+
+        if (lastError) {
+          throw lastError;
+        }
+
+        addSystemLog(`Reconfigured: ${newConfig.port_name} @ ${newConfig.baud_rate}`, 'SYS');
+      } catch (e: any) {
+        console.error("Hot-reload failed:", e);
+        setConnected(false);
+        addSystemLog(`Reconfiguration failed: ${e.toString()}`, 'ERR');
+      }
     }
   };
 

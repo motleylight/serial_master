@@ -367,10 +367,21 @@ export function ControlPanel({
                                         <input
                                             type="number"
                                             className="h-7 w-full rounded border border-input bg-background px-2 focus:outline-none focus:ring-1 focus:ring-primary text-xs"
-                                            value={config.timeout || 10}
+                                            defaultValue={config.timeout || 10}
+                                            key={config.timeout} // Re-render if external config changes
                                             min={1}
                                             max={1000}
-                                            onChange={(e) => handleChange("timeout", parseInt(e.target.value) || 10)}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter') {
+                                                    const val = parseInt(e.currentTarget.value) || 10;
+                                                    if (val !== config.timeout) handleChange("timeout", val);
+                                                    e.currentTarget.blur();
+                                                }
+                                            }}
+                                            onBlur={(e) => {
+                                                const val = parseInt(e.target.value) || 10;
+                                                if (val !== config.timeout) handleChange("timeout", val);
+                                            }}
                                         />
                                     </div>
                                 </div>
