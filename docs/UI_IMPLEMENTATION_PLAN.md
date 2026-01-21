@@ -40,7 +40,7 @@
 
 ### 步骤 3: 完善 Focus 视图 (多端口切换)
 - 点击 Sidebar 中的端口项，切换 `activePortId`。
-- `App.tsx` 的主区域（`TerminalContainer` + `ControlPanel`）应当响应 `activePortId` 的变化（已部分实现）。
+- `App.tsx` 的主区域（`TerminalContainer` + `ControlPanel`）应当响应 `activePortId` 的变化（已完成：支持通过 ControlPanel 下拉框切换 activePortId，且支持配置热重载）。
 
 ### 步骤 4: 对接 "添加端口" 功能
 - 在 Sidebar 添加 "+" 按钮。

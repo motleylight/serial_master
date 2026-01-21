@@ -22,19 +22,9 @@ export function PortSidebar({
     const portList = Object.values(ports);
 
     return (
-        <div className="w-[60px] flex flex-col items-center py-2 bg-muted/40 border-r border-border gap-4">
+        <div className="w-[72px] flex flex-col items-center py-2 bg-muted/40 border-r border-border gap-4">
             {/* View Modes */}
             <div className="flex flex-col gap-2 w-full px-2">
-                <button
-                    onClick={() => onChangeLayout('dashboard')}
-                    className={cn(
-                        "p-2 rounded hover:bg-accent hover:text-accent-foreground transition-colors flex justify-center",
-                        layoutMode === 'dashboard' && "bg-accent text-accent-foreground"
-                    )}
-                    title="Dashboard View"
-                >
-                    <LayoutGrid className="w-5 h-5" />
-                </button>
                 <button
                     onClick={() => onChangeLayout('focus')}
                     className={cn(
@@ -54,6 +44,16 @@ export function PortSidebar({
                     title="Split View"
                 >
                     <Columns className="w-5 h-5" />
+                </button>
+                <button
+                    onClick={() => onChangeLayout('dashboard')}
+                    className={cn(
+                        "p-2 rounded hover:bg-accent hover:text-accent-foreground transition-colors flex justify-center",
+                        layoutMode === 'dashboard' && "bg-accent text-accent-foreground"
+                    )}
+                    title="Dashboard View"
+                >
+                    <LayoutGrid className="w-5 h-5" />
                 </button>
             </div>
 
@@ -77,7 +77,7 @@ export function PortSidebar({
                         )}
                         title={`${port.id} (${port.config.baud_rate})`}
                     >
-                        {port.id.replace('COM', '')}
+                        {port.id}
                     </button>
                 ))}
             </div>

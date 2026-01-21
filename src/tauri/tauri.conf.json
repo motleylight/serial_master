@@ -13,7 +13,7 @@
     "windows": [
       {
         "title": "SerialUtil v0.4.0",
-        "width": 1100,
+        "width": 1200,
         "height": 768,
         "resizable": true,
         "fullscreen": false

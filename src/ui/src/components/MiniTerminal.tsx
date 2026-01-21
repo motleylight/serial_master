@@ -1,11 +1,11 @@
-import { LogData } from './Terminal/LogEntry';
 import { PortState } from '../store/serialStore';
 import { cn } from '../lib/utils';
-import { Activity, Power, PowerOff } from 'lucide-react';
+import { Activity, Power, PowerOff, X } from 'lucide-react';
 
 interface MiniTerminalProps {
     port: PortState;
     onClick: () => void;
+    onClose?: () => void;
 }
 
 const decoder = new TextDecoder('utf-8', { fatal: false });
@@ -18,14 +18,14 @@ function formatLogContent(data: Uint8Array | string): string {
     return decoder.decode(data).trim();
 }
 
-export function MiniTerminal({ port, onClick }: MiniTerminalProps) {
+export function MiniTerminal({ port, onClick, onClose }: MiniTerminalProps) {
     // Get last 8 logs
     const recentLogs = port.logs.slice(-8);
 
     return (
         <div
             onClick={onClick}
-            className="flex flex-col border border-border rounded-md bg-card overflow-hidden cursor-pointer hover:border-primary/50 transition-colors shadow-sm h-full"
+            className="flex flex-col border border-border rounded-md bg-card overflow-hidden cursor-pointer hover:border-primary/50 transition-colors shadow-sm h-full group relative"
         >
             {/* Header */}
             <div className="flex items-center justify-between p-2 border-b border-muted bg-muted/20">
@@ -39,6 +39,19 @@ export function MiniTerminal({ port, onClick }: MiniTerminalProps) {
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <span>{port.config.baud_rate}</span>
                     {port.connected ? <Power className="w-3 h-3 text-green-600" /> : <PowerOff className="w-3 h-3" />}
+
+                    {onClose && (
+                        <button
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onClose();
+                            }}
+                            className="ml-1 p-0.5 rounded-sm text-muted-foreground hover:bg-red-100 hover:text-red-500 transition-colors"
+                            title="Remove Port"
+                        >
+                            <X className="w-3.5 h-3.5" />
+                        </button>
+                    )}
                 </div>
             </div>
 

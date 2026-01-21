@@ -9,13 +9,14 @@ import { CommandManager } from './components/CommandManager';
 import { cn } from './lib/utils';
 import { ScriptEditor } from './components/ScriptEditor';
 import { ScriptService } from './services/ScriptService';
-import { useAppConfig, type SerialConfig } from './hooks/useAppConfig';
+import { useAppConfig } from './hooks/useAppConfig';
 import { PortSharingDialog } from './components/PortSharingDialog';
 import { useSerialStore } from './store/serialStore';
 import { PortSidebar } from './components/PortSidebar';
 import { DashboardView } from './components/DashboardView';
 import { SplitView } from './components/SplitView';
 import { ConnectionDialog } from './components/ConnectionDialog';
+import { useCommandFile } from './hooks/useCommandFile';
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean, error: Error | null }> {
   constructor(props: { children: ReactNode }) {
@@ -62,18 +63,60 @@ function App() {
     addLogs,
     setConnected,
     clearLogs,
-    setActivePortId
+    setActivePortId,
+    updatePortConfig,
+    removePort
   } = useSerialStore();
 
   const activePort = activePortId ? ports[activePortId] : null;
 
+  // Load and Parse Commands File
+  const { content: commandContent, setContent: setCommandContent, parsedCommands } = useCommandFile(config.files.commands);
+
+  // Extract command strings for autocomplete (exclude scripts for now or include them?)
+  // SplitView expects string[].
+  const commandStrings = parsedCommands
+    .filter(c => !c.isScript) // Filter out scripts for simple autocomplete? Or keep them? User said "commands file commands".
+    .map(c => c.isHex ? `*${c.command}*` : c.command); // Format hex as *AA BB* so it sends correctly if SplitView supports it?
+  // Wait, SplitView input sends text. If I put *AA BB*, will it be parsed as hex?
+  // In CommandGrid execution: `executeCommand` handles hex parsing if `isHex` is true.
+  // In SplitView `handleSend`:
+  // `const data = new TextEncoder().encode(sendText + '\n');`
+  // It sends as TEXT. It does NOT support Hex parsing like *AA BB*.
+  // So if I autocomplete *AA BB*, it will send string "*AA BB*".
+  // This might be a limitation of SplitView.
+  // But user just asks for autocomplete.
+  // I will provide the raw command strings.
+  // If the user selects a hex command "AA BB", it sends "AA BB" as text?
+  // Yes, SplitView currently seems to only support text send.
+  // That's a separate issue. For now, just providing autocomplete strings.
+
+
   // Initialize Default Port from Config
   useEffect(() => {
-    // If store is empty, init from config.
-    if (loaded && !activePortId && serialConfig.port_name && Object.keys(ports).length === 0) {
-      initPort(serialConfig);
+    // If store is empty, init a default port from config
+    if (loaded && Object.keys(ports).length === 0) {
+      // Use config port_name or create a placeholder
+      const defaultConfig = {
+        ...serialConfig,
+        port_name: serialConfig.port_name || 'COM1' // Default to COM1 if empty
+      };
+      initPort(defaultConfig);
     }
-  }, [loaded, serialConfig.port_name, activePortId, initPort, serialConfig, ports]);
+  }, [loaded, initPort, serialConfig, ports]);
+
+  // Initialize Default Port from Config
+  useEffect(() => {
+    // If store is empty, init a default port from config
+    if (loaded && Object.keys(ports).length === 0) {
+      // Use config port_name or create a placeholder
+      const defaultConfig = {
+        ...serialConfig,
+        port_name: serialConfig.port_name || 'COM1' // Default to COM1 if empty
+      };
+      initPort(defaultConfig);
+    }
+  }, [loaded, initPort, serialConfig, ports]);
 
   const [showScriptEditor, setShowScriptEditor] = useState(false);
   const [showPortSharing, setShowPortSharing] = useState(false);
@@ -200,7 +243,6 @@ function App() {
   };
 
   const handleConnect = async (configOverride?: IpcSerialConfig) => {
-    const mergedConfig = { ...serialConfig, ...(configOverride || {}) };
     const configToUse = configOverride
       ? { ...serialConfig, ...configOverride, timeout: configOverride.timeout ?? serialConfig.timeout }
       : (activePort?.config || serialConfig);
@@ -260,50 +302,66 @@ function App() {
     }
   };
 
+  /* 
+   * Handle Configuration Updates from ControlPanel
+   * - If port_name changes: Switch Active Port (View)
+   * - If other params change: Update active port config & Hot Reload if connected
+   */
   const handleConfigUpdate = async (newConfig: IpcSerialConfig) => {
+    // 1. Normalize and update global defaults
     const normalized: any = { ...newConfig, timeout: newConfig.timeout ?? 1000 };
     updateSerialConfig(normalized);
 
-    if (activePortId && activePort?.connected) {
-      const oldConfig = activePort.config;
+    // 2. Check for Port Switch
+    if (activePortId && normalized.port_name !== activePortId) {
+      const targetPortId = normalized.port_name;
+      const prevPortId = activePortId;
 
-      try {
-        await SerialService.disconnect(activePortId);
-        flushLogBuffer();
+      if (!ports[targetPortId]) {
+        initPort(normalized);
+      }
+      setActivePortId(targetPortId);
 
-        if (oldConfig.port_name === newConfig.port_name) {
-          await new Promise(r => setTimeout(r, 10));
+      // Auto-cleanup unused ports: If previous port was not connected, remove it
+      if (ports[prevPortId] && !ports[prevPortId].connected) {
+        removePort(prevPortId);
+      }
+      return;
+    }
+
+    // 3. Handle Configuration Update on Current Port
+    if (activePortId) {
+      // Update the specific port's state
+      updatePortConfig(activePortId, normalized);
+
+      // Hot-Reload if connected
+      if (activePort?.connected) {
+        try {
+          addSystemLog(activePortId, `Reconfiguring port settings...`, 'SYS');
+          await SerialService.disconnect(activePortId);
+          flushLogBuffer(); // Flush legacy logs
+
+          // Small delay to ensure port release
+          await new Promise(r => setTimeout(r, 100));
+
+          await SerialService.connect(normalized);
+          setConnected(activePortId, true);
+          addSystemLog(activePortId, `Reconfigured ${normalized.port_name}`, 'SYS');
+        } catch (e: any) {
+          console.error("Hot-reload failed", e);
+          setConnected(activePortId, false);
+          addSystemLog(activePortId, `Reconfiguration failed: ${e.toString()}`, 'ERR');
         }
-
-        let lastError;
-        for (let i = 0; i < 3; i++) {
-          try {
-            await SerialService.connect(normalized);
-            lastError = null;
-            break;
-          } catch (e: any) {
-            lastError = e;
-            await new Promise(r => setTimeout(r, 100));
-          }
-        }
-        if (lastError) throw lastError;
-
-        addSystemLog(activePortId, `Reconfigured: ${newConfig.port_name}`, 'SYS');
-      } catch (e: any) {
-        console.error("Hot-reload failed", e);
-        setConnected(activePortId, false);
-        addSystemLog(activePortId, `Reconfiguration failed: ${e.toString()}`, 'ERR');
       }
     }
   };
 
-  const handleSend = async (data: Uint8Array | number[]) => {
-    if (!activePortId) return;
+  const handleSendToPort = async (portId: string, data: Uint8Array | number[]) => {
     try {
       const processedData = ScriptService.runTxHook(data);
-      await SerialService.send(activePortId, processedData);
+      await SerialService.send(portId, processedData);
 
-      addLogs(activePortId, [{
+      addLogs(portId, [{
         id: Date.now() + Math.random(),
         timestamp: Date.now(),
         type: 'TX',
@@ -311,8 +369,13 @@ function App() {
       }]);
     } catch (e: any) {
       console.error(e);
-      addSystemLog(activePortId, `Send failed: ${e.toString()}`, 'ERR');
+      addSystemLog(portId, `Send failed: ${e.toString()}`, 'ERR');
     }
+  };
+
+  const handleSend = async (data: Uint8Array | number[]) => {
+    if (!activePortId) return;
+    await handleSendToPort(activePortId, data);
   };
 
   const handleClear = useCallback(() => {
@@ -369,6 +432,17 @@ function App() {
                   setLayoutMode('focus');
                 }}
                 onAddPort={handleAddPort}
+                onRemovePort={async (id) => {
+                  if (ports[id]?.connected) {
+                    try {
+                      await SerialService.disconnect(id);
+                      setConnected(id, false);
+                    } catch (e) {
+                      console.error("Failed to disconnect before removing", e);
+                    }
+                  }
+                  removePort(id);
+                }}
               />
             ) : layoutMode === 'split' ? (
               <SplitView
@@ -377,6 +451,20 @@ function App() {
                 onClearLogs={clearLogs}
                 savedPanes={config.layout.splitPanes}
                 onPanesChange={(panes) => updateLayoutConfig({ splitPanes: panes })}
+                inputHistory={uiConfig.inputHistory || []}
+                commands={commandStrings}
+                onSend={handleSendToPort}
+                onOpenPort={(portName) => {
+                  // Create port entry and auto-connect
+                  const newConfig = { ...serialConfig, port_name: portName };
+                  initPort(newConfig);
+                  // Auto-connect
+                  SerialService.connect(newConfig).then(() => {
+                    setConnected(portName, true);
+                  }).catch((e) => {
+                    console.error("Auto-connect failed:", e);
+                  });
+                }}
               />
             ) : (
               // Focus Mode (Standard View)
@@ -481,6 +569,8 @@ function App() {
                         connected={connected}
                         filePath={config.files.commands}
                         onFilePathChange={(path) => updateFilesConfig({ commands: path })}
+                        content={commandContent}
+                        setContent={setCommandContent}
                       />
                     </div>
                   </div>

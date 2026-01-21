@@ -1,20 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, Dispatch, SetStateAction } from 'react';
 import { Save, FolderOpen, LayoutGrid, FileText, WrapText } from 'lucide-react';
 import { save, open } from '@tauri-apps/plugin-dialog';
-import { writeTextFile, exists, mkdir } from '@tauri-apps/plugin-fs';
-import { readTextFileWithEncoding } from '../utils/fileUtils';
-import { BaseDirectory } from '@tauri-apps/api/path';
-import yaml from 'js-yaml';
-import { useDebounce } from '../hooks/useDebounce';
+import { writeTextFile } from '@tauri-apps/plugin-fs';
 import { CommandEditor } from './CommandEditor';
 import { CommandGrid } from './CommandGrid';
-
-// Legacy Types for Migration
-interface StoredCommand {
-    name: string;
-    command: string;
-    isHex: boolean;
-}
 
 interface CommandManagerProps {
     onSend: (data: Uint8Array | number[]) => void;
@@ -22,100 +11,17 @@ interface CommandManagerProps {
     connected: boolean;
     filePath: string;
     onFilePathChange: (path: string) => void;
+    content: string;
+    setContent: Dispatch<SetStateAction<string>>;
 }
 
-export function CommandManager({ onSend, onLog, connected, filePath, onFilePathChange }: CommandManagerProps) {
-    const [content, setContent] = useState('');
-    const [loaded, setLoaded] = useState(false);
+export function CommandManager({ onSend, onLog, connected, filePath, onFilePathChange, content, setContent }: CommandManagerProps) {
     const [viewMode, setViewMode] = useState<'editor' | 'grid'>('grid');
     const [wordWrap, setWordWrap] = useState<'on' | 'off'>('off');
     const [appendMode, setAppendMode] = useState<'None' | 'CR' | 'LF' | 'CRLF'>('None');
 
-    // --- File Loading & Migration ---
-    useEffect(() => {
-        const loadCommands = async () => {
-            if (!filePath) return;
-            setLoaded(false);
-            try {
-                let fileContent = '';
-                try {
-                    fileContent = await readTextFileWithEncoding(filePath);
-                } catch (e) {
-                    if (filePath === 'commands.md' || filePath === 'commands.txt' || (!filePath.includes('/') && !filePath.includes('\\'))) {
-                        if (await exists(filePath, { baseDir: BaseDirectory.AppConfig })) {
-                            fileContent = await readTextFileWithEncoding(filePath, { baseDir: BaseDirectory.AppConfig });
-                        } else {
-                            setContent('');
-                            setLoaded(true);
-                            return;
-                        }
-                    } else {
-                        // console.error('Failed to read commands file:', e);
-                        setLoaded(true);
-                        return;
-                    }
-                }
+    // Internal state removed, using props.
 
-                // Auto-Migrate Legacy YAML/JSON to Markdown
-                if (fileContent.trim().startsWith('-') || fileContent.trim().startsWith('[')) {
-                    try {
-                        const parsed = yaml.load(fileContent) as StoredCommand[];
-                        if (Array.isArray(parsed)) {
-                            const migrated = parsed.map(c => {
-                                const lines = [];
-                                if (c.name && c.name !== 'Cmd') lines.push(`# ${c.name}`);
-                                if (c.isHex) {
-                                    lines.push(`*${c.command}*`);
-                                } else {
-                                    lines.push(c.command);
-                                }
-                                return lines.join('\n');
-                            }).join('\n\n');
-                            setContent(migrated);
-                        } else {
-                            setContent(fileContent);
-                        }
-                    } catch {
-                        setContent(fileContent);
-                    }
-                } else {
-                    setContent(fileContent);
-                }
-
-            } catch (err) {
-                console.error('Failed to load commands:', err);
-                setContent('');
-            } finally {
-                setLoaded(true);
-            }
-        };
-        loadCommands();
-    }, [filePath]);
-
-
-    // --- Auto-Save ---
-    const debouncedContent = useDebounce(content, 1000);
-    useEffect(() => {
-        if (!loaded || !filePath) return;
-
-        const saveFile = async () => {
-            try {
-                if (filePath === 'commands.md' || filePath === 'commands.txt' || (!filePath.includes('/') && !filePath.includes('\\'))) {
-                    // Try to Create Dir blindly
-                    try {
-                        await mkdir('', { baseDir: BaseDirectory.AppConfig, recursive: true });
-                    } catch (e) { /* ignore */ }
-
-                    await writeTextFile(filePath, debouncedContent, { baseDir: BaseDirectory.AppConfig });
-                } else {
-                    await writeTextFile(filePath, debouncedContent);
-                }
-            } catch (err) {
-                console.error('Failed to auto-save commands:', err);
-            }
-        };
-        saveFile();
-    }, [debouncedContent, loaded, filePath]);
 
 
     // --- Handlers ---

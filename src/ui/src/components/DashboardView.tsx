@@ -6,9 +6,10 @@ interface DashboardViewProps {
     ports: Record<string, PortState>;
     onSelectPort: (id: string) => void;
     onAddPort: () => void;
+    onRemovePort?: (id: string) => void;
 }
 
-export function DashboardView({ ports, onSelectPort, onAddPort }: DashboardViewProps) {
+export function DashboardView({ ports, onSelectPort, onAddPort, onRemovePort }: DashboardViewProps) {
     const portList = Object.values(ports);
 
     return (
@@ -21,6 +22,7 @@ export function DashboardView({ ports, onSelectPort, onAddPort }: DashboardViewP
                         key={port.id}
                         port={port}
                         onClick={() => onSelectPort(port.id)}
+                        onClose={() => onRemovePort?.(port.id)}
                     />
                 ))}
 
