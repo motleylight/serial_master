@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { PortState } from '../store/serialStore';
 import { TerminalContainer } from './Terminal/TerminalContainer';
-import { TerminalConfig } from '../hooks/useAppConfig';
+import { TerminalConfig, SplitPaneConfig } from '../hooks/useAppConfig';
 import { ChevronDown, Send, Plus, RefreshCw } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { SerialService, SerialPortInfo } from '../services/ipc';
@@ -12,8 +12,8 @@ interface SplitViewProps {
     globalConfig: TerminalConfig;
     onSend?: (portId: string, data: Uint8Array) => void;
     onClearLogs?: (portId: string) => void;
-    savedPanes?: { portId: string | null }[];
-    onPanesChange?: (panes: { portId: string | null }[]) => void;
+    savedPanes?: SplitPaneConfig[];
+    onPanesChange?: (panes: SplitPaneConfig[]) => void;
     commands?: string[];
     inputHistory?: string[];
     // Callback to create and connect a new port
@@ -79,18 +79,30 @@ export function SplitView({
             initial.push({
                 portId: initialPorts[i]?.portId || null,
                 inputValue: '',
-                localConfig: createDefaultConfig()
+                localConfig: initialPorts[i]?.config || createDefaultConfig()
             });
         }
         return initial;
     });
 
+    // Track last saved panes to avoid infinite loop
+    const lastSavedPanesRef = useRef<string>('');
+
     useEffect(() => {
         if (onPanesChange) {
-            const simplified = panes.map(p => ({ portId: p.portId }));
-            onPanesChange(simplified);
+            const simplified: SplitPaneConfig[] = panes.map(p => ({
+                portId: p.portId,
+                config: p.localConfig
+            }));
+
+            // Only call onPanesChange if data actually changed
+            const serialized = JSON.stringify(simplified);
+            if (serialized !== lastSavedPanesRef.current) {
+                lastSavedPanesRef.current = serialized;
+                onPanesChange(simplified);
+            }
         }
-    }, [panes.map(p => p.portId).join(',')]);
+    }, [panes, onPanesChange]);
 
     const updatePane = (index: number, updates: Partial<SplitPaneState>) => {
         setPanes(prev => {

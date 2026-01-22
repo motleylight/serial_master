@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { writeTextFile, exists } from '@tauri-apps/plugin-fs';
 import { readTextFileWithEncoding } from '../utils/fileUtils';
 import { BaseDirectory } from '@tauri-apps/api/path';
@@ -32,6 +32,9 @@ export interface TerminalConfig {
     hexMode: boolean; // Receive Hex
     autoScroll: boolean;
     wordWrap: boolean;
+    showControlChars: boolean; // Display \r\n characters
+    showMetadata: boolean; // Display timestamp & type info
+    searchMode: 'search' | 'filter';
 }
 
 export interface SendConfig {
@@ -53,9 +56,14 @@ export interface FilesConfig {
 
 export type LayoutMode = 'dashboard' | 'focus' | 'split';
 
+export interface SplitPaneConfig {
+    portId: string | null;
+    config: TerminalConfig;
+}
+
 export interface LayoutConfig {
     mode: LayoutMode;
-    splitPanes: { portId: string | null }[]; // Persisted split pane port selections
+    splitPanes: SplitPaneConfig[]; // Persisted split pane port selections with config
 }
 
 export interface AppConfig {
@@ -82,6 +90,9 @@ const DEFAULT_CONFIG: AppConfig = {
         hexMode: false,
         autoScroll: true,
         wordWrap: false,
+        showControlChars: false,
+        showMetadata: true,
+        searchMode: 'search',
     },
     send: {
         hexMode: false,
@@ -103,7 +114,10 @@ const DEFAULT_CONFIG: AppConfig = {
     },
     layout: {
         mode: 'focus',
-        splitPanes: [{ portId: null }, { portId: null }]
+        splitPanes: [
+            { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, searchMode: 'search' } },
+            { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, searchMode: 'search' } }
+        ]
     }
 };
 
@@ -115,28 +129,48 @@ export function useAppConfig() {
     useEffect(() => {
         const loadConfig = async () => {
             try {
-                // Not strictly needed for Resource, but good practice if supported
-                if (!await exists('', { baseDir: BaseDirectory.Resource })) {
-                    // Creating root resource dir usually fails/is readonly, but let's try just in case user is in dev
-                    // Actually, if we are in dev target/debug/, it might work.
-                }
+                const fileExists = await exists(CONFIG_FILE, { baseDir: BaseDirectory.Resource });
 
-                if (await exists(CONFIG_FILE, { baseDir: BaseDirectory.Resource })) {
+                if (fileExists) {
                     const content = await readTextFileWithEncoding(CONFIG_FILE, { baseDir: BaseDirectory.Resource });
                     const parsed = yaml.load(content) as any; // Use any to safely merge
 
                     if (parsed) {
-                        setConfig(prev => ({
-                            ...prev,
-                            ...parsed,
-                            serial: { ...prev.serial, ...parsed.serial },
-                            terminal: { ...prev.terminal, ...parsed.terminal },
-                            send: { ...prev.send, ...parsed.send },
-                            ui: { ...prev.ui, ...parsed.ui },
-                            files: { ...prev.files, ...parsed.files },
-                            scripts: { ...prev.scripts, ...parsed.scripts },
-                            layout: { ...prev.layout, ...parsed.layout }
-                        }));
+                        // Deep merge helper for splitPanes config migration
+                        const migrateSplitPanes = (savedPanes: any[], defaultPanes: typeof DEFAULT_CONFIG.layout.splitPanes) => {
+                            if (!Array.isArray(savedPanes)) return defaultPanes;
+                            return savedPanes.map((pane, idx) => {
+                                const defaultPane = defaultPanes[idx] || defaultPanes[0];
+                                return {
+                                    portId: pane.portId ?? null,
+                                    config: {
+                                        ...defaultPane.config,
+                                        ...(pane.config || {})
+                                    }
+                                };
+                            });
+                        };
+
+                        setConfig(prev => {
+                            const merged = {
+                                ...prev,
+                                ...parsed,
+                                serial: { ...prev.serial, ...parsed.serial },
+                                terminal: { ...prev.terminal, ...parsed.terminal },
+                                send: { ...prev.send, ...parsed.send },
+                                ui: { ...prev.ui, ...parsed.ui },
+                                files: { ...prev.files, ...parsed.files },
+                                scripts: { ...prev.scripts, ...parsed.scripts },
+                                layout: {
+                                    ...prev.layout,
+                                    ...parsed.layout,
+                                    splitPanes: parsed.layout?.splitPanes
+                                        ? migrateSplitPanes(parsed.layout.splitPanes, prev.layout.splitPanes)
+                                        : prev.layout.splitPanes
+                                }
+                            };
+                            return merged;
+                        });
                     }
                 }
             } catch (err) {
@@ -154,8 +188,17 @@ export function useAppConfig() {
     const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
     const [saveError, setSaveError] = useState<string | null>(null);
 
+    // Track if we should skip the first save after load (to avoid overwriting with defaults)
+    const initialLoadRef = useRef(true);
+
     useEffect(() => {
         if (!loaded) return;
+
+        // Skip the first save after load to let debouncedConfig catch up
+        if (initialLoadRef.current) {
+            initialLoadRef.current = false;
+            return;
+        }
 
         const saveConfig = async () => {
             setSaveStatus('saving');

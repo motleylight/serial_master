@@ -221,8 +221,9 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
     const [autoScroll, setAutoScroll] = useState(config.autoScroll);
     const [viewMode, setViewMode] = useState<ViewMode>(config.hexMode ? 'HEX' : 'ASCII');
     const [wordWrap, setWordWrap] = useState(config.wordWrap);
-    const [showMetadata, setShowMetadata] = useState(true);
-    const [showControlChars, setShowControlChars] = useState(false);
+    const [showMetadata, setShowMetadata] = useState(config.showMetadata);
+    const [showControlChars, setShowControlChars] = useState(config.showControlChars);
+    const [searchMode, setSearchMode] = useState<SearchMode>(config.searchMode);
 
     // Sync from config (External updates)
     useEffect(() => {
@@ -236,6 +237,18 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
     useEffect(() => {
         setWordWrap(config.wordWrap);
     }, [config.wordWrap]);
+
+    useEffect(() => {
+        setShowMetadata(config.showMetadata);
+    }, [config.showMetadata]);
+
+    useEffect(() => {
+        setShowControlChars(config.showControlChars);
+    }, [config.showControlChars]);
+
+    useEffect(() => {
+        setSearchMode(config.searchMode);
+    }, [config.searchMode]);
 
     // Helper to update both local and config
     const updateAutoScroll = useCallback((val: boolean) => {
@@ -256,7 +269,21 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
         onConfigChange({ wordWrap: val });
     };
 
-    const [searchMode, setSearchMode] = useState<SearchMode>('search');
+    const updateShowMetadata = useCallback((val: boolean) => {
+        setShowMetadata(val);
+        onConfigChange({ showMetadata: val });
+    }, [onConfigChange]);
+
+    const updateShowControlChars = useCallback((val: boolean) => {
+        setShowControlChars(val);
+        onConfigChange({ showControlChars: val });
+    }, [onConfigChange]);
+
+    const updateSearchMode = useCallback((val: SearchMode) => {
+        setSearchMode(val);
+        onConfigChange({ searchMode: val });
+    }, [onConfigChange]);
+
     const [searchText, setSearchText] = useState('');
     const [replaceText, setReplaceText] = useState('');
     const [contextLines, setContextLines] = useState(0);
@@ -768,7 +795,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                             <div className="shrink-0 h-4 w-[1px] bg-border mx-1" />
 
                             <button
-                                onClick={() => setShowMetadata(!showMetadata)}
+                                onClick={() => updateShowMetadata(!showMetadata)}
                                 className={cn(
                                     "shrink-0 px-2 py-0.5 rounded text-[10px] font-medium border border-transparent transition-colors whitespace-nowrap",
                                     showMetadata ? "bg-primary/10 text-primary border-primary/20" : "text-muted-foreground hover:bg-black/5"
@@ -784,7 +811,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                         {/* SEARCH/FILTER TOGGLE (Fixed 110px, can be clipped) */}
                         <div className="flex rounded-md border border-input overflow-hidden shrink-0 w-[110px]">
                             <button
-                                onClick={() => setSearchMode('search')}
+                                onClick={() => updateSearchMode('search')}
                                 disabled={viewMode === 'HEX'}
                                 className={cn(
                                     "flex-1 px-0 py-1 text-xs font-medium transition-colors text-center",
@@ -795,7 +822,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                                 Search
                             </button>
                             <button
-                                onClick={() => setSearchMode('filter')}
+                                onClick={() => updateSearchMode('filter')}
                                 disabled={viewMode === 'HEX'}
                                 className={cn(
                                     "flex-1 px-0 py-1 text-xs font-medium transition-colors border-l border-input text-center",
@@ -917,7 +944,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                         <div className="h-4 w-[1px] bg-border mx-1" />
                         <div className="flex gap-1">
                             <button
-                                onClick={() => setShowControlChars(!showControlChars)}
+                                onClick={() => updateShowControlChars(!showControlChars)}
                                 className={cn(
                                     "p-1 rounded transition-colors",
                                     showControlChars ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-black/5"
