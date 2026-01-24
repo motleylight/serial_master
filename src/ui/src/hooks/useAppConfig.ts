@@ -49,6 +49,7 @@ export interface UiConfig {
     inputDraft: string;
     inputHistory: string[];
     commandMiniVisible: boolean;
+    commandMiniHeight: number;
 }
 
 export interface FilesConfig {
@@ -60,6 +61,10 @@ export type LayoutMode = 'dashboard' | 'focus' | 'split';
 export interface SplitPaneConfig {
     portId: string | null;
     config: TerminalConfig;
+
+    commandMiniVisible?: boolean;
+    commandMiniCollapsed?: boolean;
+    commandMiniHeight?: number;
 }
 
 export interface LayoutConfig {
@@ -105,7 +110,9 @@ const DEFAULT_CONFIG: AppConfig = {
         showTimestamp: true,
         inputDraft: '',
         inputHistory: [],
-        commandMiniVisible: false
+
+        commandMiniVisible: false,
+        commandMiniHeight: 120
     },
     files: {
         commands: 'commands.md' // Default relative path
@@ -117,8 +124,8 @@ const DEFAULT_CONFIG: AppConfig = {
     layout: {
         mode: 'focus',
         splitPanes: [
-            { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false } },
-            { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false } }
+            { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 },
+            { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 }
         ]
     }
 };
@@ -148,7 +155,10 @@ export function useAppConfig() {
                                     config: {
                                         ...defaultPane.config,
                                         ...(pane.config || {})
-                                    }
+                                    },
+                                    commandMiniVisible: pane.commandMiniVisible ?? false,
+                                    commandMiniCollapsed: pane.commandMiniCollapsed ?? false,
+                                    commandMiniHeight: pane.commandMiniHeight ?? 120
                                 };
                             });
                         };

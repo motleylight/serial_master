@@ -544,7 +544,10 @@ function App() {
                 onPanesChange={(panes) => updateLayoutConfig({ splitPanes: panes })}
                 inputHistory={uiConfig.inputHistory || []}
                 commands={commandStrings}
+                commandContent={commandContent}
+                appendMode={config.send.appendMode}
                 onSend={handleSendToPort}
+                onLog={addSystemLog}
                 onOpenPort={(portName) => {
                   // Create port entry and auto-connect
                   const newConfig = { ...serialConfig, port_name: portName };
@@ -597,11 +600,65 @@ function App() {
 
                     {/* Mini Command Bar - Banner Style with Collapsible Logic */}
                     {activePortId && uiConfig.commandMiniVisible && (
-                      <div className="px-2 pb-1 transition-all duration-300 ease-in-out">
-                        <div className={cn(
-                          "overflow-hidden transition-all duration-300 ease-in-out origin-bottom",
-                          commandMiniCollapsed ? "max-h-0 opacity-0 scale-y-95" : "max-h-[200px] opacity-100 scale-y-100"
-                        )}>
+                      <div className="px-2 pb-1 transition-all duration-300 ease-in-out relative group/mini">
+                        {/* Resize Handle - Top of Mini */}
+                        {!commandMiniCollapsed && (
+                          <div
+                            className="absolute top-0 left-0 right-0 h-1 z-30 cursor-ns-resize hover:bg-primary/50"
+                            onPointerDown={(e) => {
+                              e.preventDefault();
+                              const handle = e.currentTarget;
+                              handle.setPointerCapture(e.pointerId);
+
+                              const startY = e.clientY;
+                              const startHeight = uiConfig.commandMiniHeight || 120;
+                              // Get the content container (sibling) to update directly
+                              const container = e.currentTarget.nextElementSibling as HTMLElement;
+
+                              const handlePointerMove = (moveEvent: PointerEvent) => {
+                                const delta = startY - moveEvent.clientY;
+                                const newHeight = Math.max(35, Math.min(600, startHeight + delta));
+
+                                if (container) {
+                                  // Disable transition for instant resizing
+                                  container.style.transition = 'none';
+                                  container.style.maxHeight = `${newHeight}px`;
+                                }
+                              };
+
+                              const handlePointerUp = (upEvent: PointerEvent) => {
+                                handle.releasePointerCapture(upEvent.pointerId);
+                                handle.removeEventListener('pointermove', handlePointerMove as any);
+                                handle.removeEventListener('pointerup', handlePointerUp as any);
+
+                                document.body.style.cursor = '';
+                                document.body.style.userSelect = '';
+
+                                if (container) {
+                                  container.style.transition = '';
+                                }
+
+                                const delta = startY - upEvent.clientY;
+                                const finalHeight = Math.max(35, Math.min(600, startHeight + delta));
+                                updateUiConfig({ commandMiniHeight: finalHeight });
+                              };
+
+                              handle.addEventListener('pointermove', handlePointerMove as any);
+                              handle.addEventListener('pointerup', handlePointerUp as any);
+
+                              document.body.style.cursor = 'ns-resize';
+                              document.body.style.userSelect = 'none';
+                            }}
+                          />
+                        )}
+
+                        <div
+                          style={{ maxHeight: commandMiniCollapsed ? 0 : (uiConfig.commandMiniHeight || 120) }}
+                          className={cn(
+                            "overflow-hidden transition-all duration-300 ease-in-out origin-bottom",
+                            commandMiniCollapsed ? "opacity-0 scale-y-95" : "opacity-100 scale-y-100"
+                          )}
+                        >
                           <CommandMini
                             content={commandContent}
                             onSend={handleSend}

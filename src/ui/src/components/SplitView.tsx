@@ -2,10 +2,11 @@ import { useState, useEffect, useRef } from 'react';
 import { PortState } from '../store/serialStore';
 import { TerminalContainer } from './Terminal/TerminalContainer';
 import { TerminalConfig, SplitPaneConfig } from '../hooks/useAppConfig';
-import { ChevronDown, Send, Plus, RefreshCw } from 'lucide-react';
+import { ChevronDown, Send, Plus, RefreshCw, ChevronUp } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { SerialService, SerialPortInfo } from '../services/ipc';
 import { CommandInput, AutocompleteItem } from './CommandInput';
+import { CommandMini } from './CommandMini';
 
 interface SplitViewProps {
     ports: Record<string, PortState>;
@@ -15,15 +16,21 @@ interface SplitViewProps {
     savedPanes?: SplitPaneConfig[];
     onPanesChange?: (panes: SplitPaneConfig[]) => void;
     commands?: string[];
+    commandContent?: string;
+    appendMode?: 'None' | 'CR' | 'LF' | 'CRLF';
     inputHistory?: string[];
     // Callback to create and connect a new port
     onOpenPort?: (portName: string) => void;
+    onLog?: (portId: string, msg: string, type: 'SYS' | 'ERR') => void;
 }
 
 interface SplitPaneState {
     portId: string | null;
     inputValue: string;
     localConfig: TerminalConfig;
+    miniVisible: boolean;
+    miniCollapsed: boolean;
+    miniHeight: number;
 }
 
 export function SplitView({
@@ -34,8 +41,11 @@ export function SplitView({
     savedPanes,
     onPanesChange,
     commands = [],
+    commandContent = '',
+    appendMode = 'None',
     inputHistory = [],
-    onOpenPort
+    onOpenPort,
+    onLog
 }: SplitViewProps) {
     const openPortIds = Object.keys(ports);
 
@@ -79,7 +89,10 @@ export function SplitView({
             initial.push({
                 portId: initialPorts[i]?.portId || null,
                 inputValue: '',
-                localConfig: initialPorts[i]?.config || createDefaultConfig()
+                localConfig: initialPorts[i]?.config || createDefaultConfig(),
+                miniVisible: true,
+                miniCollapsed: initialPorts[i]?.commandMiniCollapsed ?? true,
+                miniHeight: initialPorts[i]?.commandMiniHeight || 120
             });
         }
         return initial;
@@ -92,7 +105,10 @@ export function SplitView({
         if (onPanesChange) {
             const simplified: SplitPaneConfig[] = panes.map(p => ({
                 portId: p.portId,
-                config: p.localConfig
+                config: p.localConfig,
+                commandMiniVisible: p.miniVisible,
+                commandMiniCollapsed: p.miniCollapsed,
+                commandMiniHeight: p.miniHeight
             }));
 
             // Only call onPanesChange if data actually changed
@@ -137,7 +153,10 @@ export function SplitView({
         setPanes(prev => [...prev, {
             portId: null,
             inputValue: '',
-            localConfig: createDefaultConfig()
+            localConfig: createDefaultConfig(),
+            miniVisible: true,
+            miniCollapsed: true,
+            miniHeight: 120
         }]);
     };
 
@@ -177,48 +196,144 @@ export function SplitView({
 
                 return (
                     <div key={index} className="flex flex-col bg-background overflow-hidden min-h-0">
-                        <div className="flex-1 min-h-0 relative">
-                            {port ? (
-                                <TerminalContainer
-                                    logs={port.logs}
-                                    setLogs={() => { }}
-                                    onClear={() => pane.portId && onClearLogs?.(pane.portId)}
-                                    config={pane.localConfig}
-                                    onConfigChange={(updates) => updatePaneConfig(index, updates)}
-                                />
-                            ) : (
-                                <div className="absolute inset-0 flex items-center justify-center text-muted-foreground text-sm bg-muted/10 flex-col gap-2">
-                                    {pane.portId ? (
-                                        <span>Opening {pane.portId}...</span>
-                                    ) : (
-                                        <span>Select a port below</span>
+                        <div className="flex-1 min-h-0 relative flex flex-col">
+                            {/* Terminal Area */}
+                            <div className="flex-1 min-h-0 relative">
+                                {port ? (
+                                    <TerminalContainer
+                                        logs={port.logs}
+                                        setLogs={() => { }}
+                                        onClear={() => pane.portId && onClearLogs?.(pane.portId)}
+                                        config={pane.localConfig}
+                                        onConfigChange={(updates) => updatePaneConfig(index, updates)}
+                                    />
+                                ) : (
+                                    <div className="absolute inset-0 flex items-center justify-center text-muted-foreground text-sm bg-muted/10 flex-col gap-2">
+                                        {pane.portId ? (
+                                            <span>Opening {pane.portId}...</span>
+                                        ) : (
+                                            <span>Select a port below</span>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Command Mini Area */}
+                            {port && (
+                                <div className="px-1 bg-muted/10 border-t border-border/40 relative group/mini">
+                                    {/* Resize Handle - Top of Mini */}
+                                    {!pane.miniCollapsed && (
+                                        <div
+                                            className="absolute top-0 left-0 right-0 h-1 z-30 cursor-ns-resize hover:bg-primary/50"
+                                            onPointerDown={(e) => {
+                                                e.preventDefault();
+                                                const handle = e.currentTarget;
+                                                handle.setPointerCapture(e.pointerId);
+
+                                                const startY = e.clientY;
+                                                const startHeight = pane.miniHeight || 120;
+                                                const container = e.currentTarget.nextElementSibling as HTMLElement;
+
+                                                const handlePointerMove = (moveEvent: PointerEvent) => {
+                                                    const delta = startY - moveEvent.clientY;
+                                                    const newHeight = Math.max(35, Math.min(600, startHeight + delta));
+                                                    if (container) {
+                                                        container.style.transition = 'none';
+                                                        container.style.maxHeight = `${newHeight}px`;
+                                                    }
+                                                };
+
+                                                const handlePointerUp = (upEvent: PointerEvent) => {
+                                                    handle.releasePointerCapture(upEvent.pointerId);
+                                                    handle.removeEventListener('pointermove', handlePointerMove as any);
+                                                    handle.removeEventListener('pointerup', handlePointerUp as any);
+
+                                                    document.body.style.cursor = '';
+                                                    document.body.style.userSelect = '';
+
+                                                    if (container) {
+                                                        container.style.transition = '';
+                                                    }
+
+                                                    const delta = startY - upEvent.clientY;
+                                                    const finalHeight = Math.max(35, Math.min(600, startHeight + delta));
+                                                    updatePane(index, { miniHeight: finalHeight });
+                                                };
+
+                                                handle.addEventListener('pointermove', handlePointerMove as any);
+                                                handle.addEventListener('pointerup', handlePointerUp as any);
+
+                                                document.body.style.cursor = 'ns-resize';
+                                                document.body.style.userSelect = 'none';
+                                            }}
+                                        />
                                     )}
+
+                                    <div
+                                        style={{ maxHeight: pane.miniCollapsed ? 0 : (pane.miniHeight || 120) }}
+                                        className={cn(
+                                            "overflow-hidden transition-all duration-300 ease-in-out origin-bottom",
+                                            pane.miniCollapsed ? "opacity-0 scale-y-95" : "opacity-100 scale-y-100"
+                                        )}
+                                    >
+                                        <CommandMini
+                                            content={commandContent}
+                                            onSend={(data) => pane.portId && onSend?.(pane.portId, new Uint8Array(data))}
+                                            onLog={(msg) => pane.portId && onLog?.(pane.portId, msg, 'SYS')}
+                                            connected={port.connected}
+                                            appendMode={appendMode}
+                                        />
+                                    </div>
                                 </div>
                             )}
                         </div>
 
-                        <div className="flex items-center gap-1.5 p-1.5 border-t border-border bg-muted/30 shrink-0">
-                            <div className="relative shrink-0 flex items-center gap-1">
-                                <select
-                                    value={pane.portId || ''}
-                                    onChange={(e) => handlePortSelect(index, e.target.value || null)}
-                                    className="h-7 pl-2 pr-5 text-xs border border-border rounded bg-background appearance-none cursor-pointer hover:bg-accent/50 font-mono"
-                                >
-                                    <option value="">--</option>
-                                    {Array.from(allPortNames).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })).map(name => {
-                                        const isOpen = !!ports[name];
-                                        const isConnected = ports[name]?.connected;
-                                        return (
-                                            <option key={name} value={name}>
-                                                {name} {isConnected ? '●' : isOpen ? '○' : ''}
-                                            </option>
-                                        );
-                                    })}
-                                </select>
-                                <ChevronDown className="w-3 h-3 absolute right-6 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground" />
+                        {/* Bottom Toolbar */}
+                        <div className="flex items-center gap-1.5 p-1.5 border-t border-border bg-muted/30 shrink-0 relative group/panel">
+                            {/* Toggle Handle (Consistent with Focus view) */}
+                            {port && (
+                                <div className="absolute left-1/2 -top-[1px] -translate-x-1/2 z-20 flex items-start gap-1 p-0">
+                                    <button
+                                        onClick={() => updatePane(index, { miniCollapsed: !pane.miniCollapsed })}
+                                        className={cn(
+                                            "h-4 flex items-center justify-center rounded-b-md shadow-sm border border-t-0 border-border/60 transition-all",
+                                            "bg-background/95 hover:bg-accent cursor-pointer group/handle",
+                                            !pane.miniCollapsed ? "w-12 bg-primary/5 hover:bg-primary/10 border-primary/20" : "w-12"
+                                        )}
+                                        title={pane.miniCollapsed ? "Show Shortcuts" : "Hide Shortcuts"}
+                                    >
+                                        {pane.miniCollapsed ? (
+                                            <ChevronUp className="w-3 h-3 text-muted-foreground/70 group-hover/handle:text-primary transition-colors" />
+                                        ) : (
+                                            <ChevronDown className="w-3 h-3 text-muted-foreground/70 group-hover/handle:text-primary transition-colors" />
+                                        )}
+                                    </button>
+                                </div>
+                            )}
+
+                            <div className="shrink-0 flex items-center gap-1">
+                                <div className="relative">
+                                    <select
+                                        value={pane.portId || ''}
+                                        onChange={(e) => handlePortSelect(index, e.target.value || null)}
+                                        className="h-7 pl-2 pr-6 text-xs border border-border rounded bg-background appearance-none cursor-pointer hover:bg-accent/50 font-mono"
+                                    >
+                                        <option value="">--</option>
+                                        {Array.from(allPortNames).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })).map(name => {
+                                            const isOpen = !!ports[name];
+                                            const isConnected = ports[name]?.connected;
+                                            return (
+                                                <option key={name} value={name}>
+                                                    {name} {isConnected ? '●' : isOpen ? '○' : ''}
+                                                </option>
+                                            );
+                                        })}
+                                    </select>
+                                    <ChevronDown className="w-3 h-3 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground" />
+                                </div>
                                 <button
                                     onClick={refreshPorts}
-                                    className="h-6 w-6 flex items-center justify-center hover:bg-accent rounded"
+                                    className="h-7 w-7 flex items-center justify-center hover:bg-accent rounded border border-border bg-background"
                                     title="Refresh Ports"
                                 >
                                     <RefreshCw className={cn("w-3 h-3", loadingPorts && "animate-spin")} />
@@ -246,14 +361,16 @@ export function SplitView({
                 );
             })}
 
-            {panes.length < 4 && (
-                <button
-                    onClick={addPane}
-                    className="flex items-center justify-center bg-background hover:bg-accent/50 text-muted-foreground hover:text-primary transition-colors"
-                >
-                    <Plus className="w-5 h-5 mr-1" /> Add
-                </button>
-            )}
-        </div>
+            {
+                panes.length < 4 && (
+                    <button
+                        onClick={addPane}
+                        className="flex items-center justify-center bg-background hover:bg-accent/50 text-muted-foreground hover:text-primary transition-colors"
+                    >
+                        <Plus className="w-5 h-5 mr-1" /> Add
+                    </button>
+                )
+            }
+        </div >
     );
 }
