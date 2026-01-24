@@ -1,19 +1,33 @@
-import { useMemo, useEffect } from 'react';
+import { useEffect } from 'react';
 import { Maximize2, Loader2 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useScriptRunner } from '../hooks/useScriptRunner';
 import { SerialService } from '../services/ipc';
+import { useParsedCommands } from '../hooks/useParsedCommands';
+import { SavedCommand } from '../lib/command-utils';
 
-interface SavedCommand {
-    id: string;
-    name: string;
-    command: string;
-    isHex: boolean;
-    isScript?: boolean;
-}
+import {
+    DndContext,
+    closestCenter,
+    KeyboardSensor,
+    PointerSensor,
+    useSensor,
+    useSensors,
+    DragEndEvent
+} from '@dnd-kit/core';
+import {
+    arrayMove,
+    SortableContext,
+    sortableKeyboardCoordinates,
+    rectSortingStrategy,
+    useSortable
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 
 interface CommandMiniProps {
     content: string;
+    // Optional because some consumers might not support editing/reordering yet (though we will fix them)
+    setContent?: (val: string) => void;
     onSend: (data: Uint8Array | number[]) => void;
     onLog?: (msg: string) => void;
     connected: boolean;
@@ -21,86 +35,74 @@ interface CommandMiniProps {
     onClose?: () => void;
 }
 
-// Parse markdown content to extract commands (same logic as CommandGrid)
-function parseCommands(content: string): SavedCommand[] {
-    if (!content.trim()) return [];
+const SortableMiniItem = ({
+    cmd,
+    onClick,
+    disabled,
+    isHex
+}: {
+    cmd: SavedCommand;
+    onClick: () => void;
+    disabled: boolean;
+    isHex: boolean;
+}) => {
+    const {
+        attributes,
+        listeners,
+        setNodeRef,
+        transform,
+        transition,
+        isDragging
+    } = useSortable({ id: cmd.id });
 
-    const lines = content.split('\n');
-    const commands: SavedCommand[] = [];
-    let currentName = '';
-    let currentCommand = '';
-    let currentId = '';
-    let isHex = false;
-    let isScript = false;
-    let inCodeBlock = false;
+    const style = {
+        transform: CSS.Transform.toString(transform),
+        transition,
+        zIndex: isDragging ? 10 : 1,
+        opacity: isDragging ? 0.5 : 1
+    };
 
-    for (const line of lines) {
-        const trimmed = line.trim();
-
-        // Check for title line (# Title)
-        if (trimmed.startsWith('# ')) {
-            // Save previous command if exists
-            if (currentId && currentCommand.trim()) {
-                commands.push({
-                    id: currentId,
-                    name: currentName,
-                    command: currentCommand.trim(),
-                    isHex,
-                    isScript
-                });
-            }
-            // Start new command
-            currentName = trimmed.slice(2).trim();
-            currentId = `cmd-${Date.now()}-${commands.length}`;
-            currentCommand = '';
-            isHex = false;
-            isScript = false;
-            inCodeBlock = false;
-            continue;
-        }
-
-        // Check for code block markers
-        if (trimmed.startsWith('```')) {
-            if (!inCodeBlock) {
-                inCodeBlock = true;
-                const lang = trimmed.slice(3).toLowerCase();
-                if (lang === 'hex') isHex = true;
-                if (lang === 'js' || lang === 'javascript') isScript = true;
-            } else {
-                inCodeBlock = false;
-            }
-            continue;
-        }
-
-        // Accumulate command content
-        if (currentId) {
-            if (currentCommand) currentCommand += '\n';
-            currentCommand += line;
-        }
-    }
-
-    // Save last command
-    if (currentId && currentCommand.trim()) {
-        commands.push({
-            id: currentId,
-            name: currentName,
-            command: currentCommand.trim(),
-            isHex,
-            isScript
-        });
-    }
-
-    return commands;
-}
+    return (
+        <button
+            ref={setNodeRef}
+            style={style}
+            {...attributes}
+            {...listeners}
+            onClick={onClick}
+            disabled={disabled}
+            className={cn(
+                "h-6 px-2.5 rounded-full text-xs font-medium transition-all flex items-center justify-center relative touch-none select-none", // select-none and touch-none for DnD
+                "border shadow-sm",
+                !disabled
+                    ? (cmd.isScript
+                        ? "bg-white hover:bg-zinc-50 border-blue-200 text-foreground hover:shadow-md active:translate-y-0.5 active:shadow-sm"
+                        : "bg-white hover:bg-zinc-50 border-input text-foreground hover:border-accent-foreground/30 hover:shadow-md active:translate-y-0.5 active:shadow-sm")
+                    : "bg-muted/40 border-border/50 text-muted-foreground cursor-not-allowed",
+                isHex && "font-mono"
+            )}
+            title={cmd.command}
+        >
+            {cmd.name || cmd.command.slice(0, 20)}
+        </button>
+    );
+};
 
 export function CommandMini({
     content,
+    setContent,
     onSend,
     onLog,
     connected,
     appendMode = 'None',
     onClose
 }: CommandMiniProps) {
+    // Only enable parsing hook if setContent is provided, effectively enabling DnD logic.
+    // If not provided (legacy usage), we should fallback? 
+    // Actually useParsedCommands works fine even if we don't call updateCommands (read-only).
+    // So we pass a dummy setter if undefined.
+    const noop = () => { };
+    const { commands, updateCommands } = useParsedCommands(content, setContent || noop);
+
     // --- Script Runner ---
     const { run: runScript, terminate: stopScript, feedData, status: scriptStatus } = useScriptRunner({
         onSend: (data) => {
@@ -124,10 +126,32 @@ export function CommandMini({
         };
     }, [feedData]);
 
-    const commands = useMemo(() => parseCommands(content), [content]);
+    // DnD Sensors
+    const sensors = useSensors(
+        useSensor(PointerSensor, {
+            activationConstraint: {
+                distance: 5, // 5px drag threshold to differentiate from click
+            },
+        }),
+        useSensor(KeyboardSensor, {
+            coordinateGetter: sortableKeyboardCoordinates,
+        })
+    );
 
-    // No filtering - scripts are allowed now
-    const simpleCommands = commands;
+    const handleDragEnd = (event: DragEndEvent) => {
+        const { active, over } = event;
+        if (!setContent) return; // Read-only mode
+
+        if (active.id !== over?.id) {
+            const oldIndex = commands.findIndex((c) => c.id === active.id);
+            const newIndex = commands.findIndex((c) => c.id === over?.id);
+
+            if (oldIndex !== -1 && newIndex !== -1) {
+                const newItems = arrayMove(commands, oldIndex, newIndex);
+                updateCommands(newItems);
+            }
+        }
+    };
 
     const executeCommand = (cmd: SavedCommand) => {
         // Scripts: Run via runner
@@ -176,7 +200,7 @@ export function CommandMini({
         }
     };
 
-    if (simpleCommands.length === 0) {
+    if (commands.length === 0) {
         return (
             <div className="flex items-center gap-2 px-2 py-1">
                 <span className="text-xs text-muted-foreground bg-white/80 px-2 py-0.5 rounded shadow-sm">无可用命令</span>
@@ -195,24 +219,26 @@ export function CommandMini({
 
     return (
         <div className="flex items-center gap-1 px-2 py-1 flex-wrap">
-            {simpleCommands.map(cmd => (
-                <button
-                    key={cmd.id}
-                    onClick={() => executeCommand(cmd)}
-                    disabled={!connected}
-                    className={cn(
-                        "h-6 px-2.5 rounded-full text-xs font-medium transition-all flex items-center justify-center",
-                        "border shadow-sm",
-                        connected
-                            ? "bg-white hover:bg-zinc-50 border-input text-foreground hover:border-accent-foreground/30 hover:shadow-md active:translate-y-0.5 active:shadow-sm"
-                            : "bg-muted/40 border-border/50 text-muted-foreground cursor-not-allowed",
-                        cmd.isHex && "font-mono text-[10px]"
-                    )}
-                    title={cmd.command}
+            <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={handleDragEnd}
+            >
+                <SortableContext
+                    items={commands.map(c => c.id)}
+                    strategy={rectSortingStrategy}
                 >
-                    {cmd.name || cmd.command.slice(0, 20)}
-                </button>
-            ))}
+                    {commands.map(cmd => (
+                        <SortableMiniItem
+                            key={cmd.id}
+                            cmd={cmd}
+                            onClick={() => executeCommand(cmd)}
+                            disabled={!connected && !cmd.isScript}
+                            isHex={cmd.isHex}
+                        />
+                    ))}
+                </SortableContext>
+            </DndContext>
 
             {/* Script Status Indicator / Stop Button */}
             {scriptStatus === 'running' && (

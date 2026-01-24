@@ -4,7 +4,7 @@ import { SegmentedSwitch } from './SegmentedSwitch';
 interface HexSwitchProps {
     checked: boolean;
     onChange: (checked: boolean) => void;
-    size?: 'sm' | 'md';
+    size?: 'sm' | 'md' | 'xs';
     className?: string;
 }
 

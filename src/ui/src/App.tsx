@@ -545,6 +545,7 @@ function App() {
                 inputHistory={uiConfig.inputHistory || []}
                 commands={commandStrings}
                 commandContent={commandContent}
+                setContent={setCommandContent}
                 appendMode={config.send.appendMode}
                 onSend={handleSendToPort}
                 onLog={addSystemLog}
@@ -599,7 +600,7 @@ function App() {
 
 
                     {/* Mini Command Bar - Banner Style with Collapsible Logic */}
-                    {activePortId && uiConfig.commandMiniVisible && (
+                    {activePortId && (
                       <div className="px-2 pb-1 transition-all duration-300 ease-in-out relative group/mini">
                         {/* Resize Handle - Top of Mini */}
                         {!commandMiniCollapsed && (
@@ -661,14 +662,14 @@ function App() {
                         >
                           <CommandMini
                             content={commandContent}
+                            setContent={setCommandContent}
                             onSend={handleSend}
                             onLog={(msg) => activePortId && addSystemLog(activePortId, msg, 'SYS')}
                             connected={connected}
                             appendMode={config.send.appendMode}
-                            onClose={() => updateUiConfig({
-                              commandMiniVisible: false,
-                              sidebarVisible: true
-                            })}
+                            onClose={!uiConfig.sidebarVisible ? () => {
+                              updateUiConfig({ sidebarVisible: true });
+                            } : undefined}
                           />
                         </div>
                       </div>
@@ -693,7 +694,7 @@ function App() {
                           onTerminalConfigChange={updateTerminalConfig}
 
                           // Mini Toggle Props
-                          showMiniToggle={uiConfig.commandMiniVisible}
+                          showMiniToggle={true}
                           isMiniCollapsed={commandMiniCollapsed}
                           onMiniCollapse={setCommandMiniCollapsed}
                         />
@@ -751,10 +752,13 @@ function App() {
                         content={commandContent}
                         setContent={setCommandContent}
 
-                        onMiniToggle={() => updateUiConfig({
-                          commandMiniVisible: true,
-                          sidebarVisible: false
-                        })}
+                        onMiniToggle={() => {
+                          updateUiConfig({
+                            commandMiniVisible: true, // Legacy flag, keep it true just in case
+                            sidebarVisible: false
+                          });
+                          setCommandMiniCollapsed(false); // Ensure mini is expanded
+                        }}
                         appendMode={uiConfig.commandAppendMode}
                         setAppendMode={(mode) => updateUiConfig({ commandAppendMode: mode })}
                       />

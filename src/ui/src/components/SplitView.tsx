@@ -17,6 +17,7 @@ interface SplitViewProps {
     onPanesChange?: (panes: SplitPaneConfig[]) => void;
     commands?: string[];
     commandContent?: string;
+    setContent?: (val: string) => void;
     appendMode?: 'None' | 'CR' | 'LF' | 'CRLF';
     inputHistory?: string[];
     // Callback to create and connect a new port
@@ -42,6 +43,7 @@ export function SplitView({
     onPanesChange,
     commands = [],
     commandContent = '',
+    setContent,
     appendMode = 'None',
     inputHistory = [],
     onOpenPort,
@@ -282,6 +284,7 @@ export function SplitView({
                                             onLog={(msg) => pane.portId && onLog?.(pane.portId, msg, 'SYS')}
                                             connected={port.connected}
                                             appendMode={appendMode}
+                                            setContent={setContent}
                                         />
                                     </div>
                                 </div>

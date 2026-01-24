@@ -243,7 +243,7 @@ export function ControlPanel({
                         </button>
 
                         {/* Maximize Button (Only when collapsed) */}
-                        {isMiniCollapsed && (
+                        {isMiniCollapsed && !ui.sidebarVisible && (
                             <button
                                 onClick={() => onUiUpdate({ commandMiniVisible: false, sidebarVisible: true })}
                                 className={cn(
