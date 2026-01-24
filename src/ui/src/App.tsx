@@ -755,6 +755,8 @@ function App() {
                           commandMiniVisible: true,
                           sidebarVisible: false
                         })}
+                        appendMode={uiConfig.commandAppendMode}
+                        setAppendMode={(mode) => updateUiConfig({ commandAppendMode: mode })}
                       />
                     </div>
                   </div>

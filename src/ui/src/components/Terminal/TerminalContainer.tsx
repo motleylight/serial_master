@@ -1,5 +1,5 @@
 import { useRef, useEffect, useState, useMemo, useCallback } from 'react';
-import { type LogData, type HighlightRange, LogEntry, type ViewMode, formatLogLine } from './LogEntry';
+import { type LogData, type HighlightRange, LogEntry, type ViewMode, formatLogLine, formatHex } from './LogEntry';
 import { cn } from '../../lib/utils';
 import { Trash2, Save as SaveIcon, Search, WrapText, FolderOpen, Pilcrow } from 'lucide-react';
 import { save, open } from '@tauri-apps/plugin-dialog';
@@ -36,12 +36,16 @@ interface MatchResult {
     highlights: HighlightRange[];
 }
 
-const getLogText = (log: LogData, includeType: boolean = false): string => {
+const getLogText = (log: LogData, viewMode: ViewMode, includeType: boolean = false): string => {
     let content = '';
     if (typeof log.data === 'string') {
         content = log.data;
     } else {
-        content = textDecoder.decode(log.data);
+        if (viewMode === 'HEX') {
+            content = formatHex(log.data);
+        } else {
+            content = textDecoder.decode(log.data);
+        }
     }
 
     if (includeType) {
@@ -67,13 +71,14 @@ const findSimpleMatches = (
     logs: LogData[],
     searchStr: string,
     caseSensitive: boolean,
-    includeType: boolean = false
+    includeType: boolean,
+    viewMode: ViewMode
 ): Map<number, MatchResult> => {
     const results = new Map<number, MatchResult>();
     const needle = caseSensitive ? searchStr : searchStr.toLowerCase();
 
     for (let i = 0; i < logs.length; i++) {
-        const text = getLogText(logs[i], includeType);
+        const text = getLogText(logs[i], viewMode, includeType);
         const haystack = caseSensitive ? text : text.toLowerCase();
         const highlights: HighlightRange[] = [];
 
@@ -98,12 +103,13 @@ const findSimpleMatches = (
 const findSingleLineMatches = (
     logs: LogData[],
     pattern: RegExp,
-    includeType: boolean = false
+    includeType: boolean,
+    viewMode: ViewMode
 ): Map<number, MatchResult> => {
     const results = new Map<number, MatchResult>();
 
     for (let i = 0; i < logs.length; i++) {
-        const text = getLogText(logs[i], includeType);
+        const text = getLogText(logs[i], viewMode, includeType);
         const highlights: HighlightRange[] = [];
 
         pattern.lastIndex = 0;
@@ -128,7 +134,8 @@ const findSingleLineMatches = (
 const findCrossLineMatches = (
     logs: LogData[],
     pattern: RegExp,
-    includeType: boolean = false
+    includeType: boolean,
+    viewMode: ViewMode
 ): Map<number, MatchResult> => {
     const results = new Map<number, MatchResult>();
     const addedHighlights = new Map<number, Set<string>>();
@@ -139,7 +146,7 @@ const findCrossLineMatches = (
 
         for (let i = start; i < Math.min(start + MAX_CROSS_LINES, logs.length); i++) {
             const lineStart = windowText.length;
-            const text = getLogText(logs[i], includeType);
+            const text = getLogText(logs[i], viewMode, includeType);
             windowText += text;
             const lineEnd = windowText.length;
             lineRanges.push({ logIdx: i, start: lineStart, end: lineEnd });
@@ -202,14 +209,49 @@ interface LogRowProps {
     wordWrap: boolean;
     showMetadata: boolean;
     showControlChars: boolean;
+    includeTypeInSearch: boolean;
 }
 
-const LogRow = ({ index, style, logs, viewMode, matchResults, currentMatchIndex, matchedLogIndices, wordWrap, showMetadata, showControlChars }: RowComponentProps<LogRowProps>) => {
+const LogRow = ({ index, style, logs, viewMode, matchResults, currentMatchIndex, matchedLogIndices, wordWrap, showMetadata, showControlChars, includeTypeInSearch }: RowComponentProps<LogRowProps>) => {
     const log = logs[index];
     if (!log) return null;
 
     const matchResult = matchResults.get(index);
     const isCurrentMatch = matchedLogIndices[currentMatchIndex] === index;
+
+    let displayHighlights = matchResult?.highlights;
+    let typeHighlights: HighlightRange[] | undefined;
+
+    if (includeTypeInSearch && displayHighlights && log.type) {
+        // "TYPE " + CONTENT
+        const offset = log.type.length + 1;
+        const contentHighlights: HighlightRange[] = [];
+        const tHighlights: HighlightRange[] = [];
+
+        displayHighlights.forEach(h => {
+            // Check overlap with Type [0, offset - 1)
+            // Space is at offset - 1. We usually don't highlight the space in 'type' rendering but in search it matches based on string.
+            // If we highlight 'RX' from 'RX ' search, range is [0, 3]. 'RX' length is 2.
+            // We only care about [0, typeLength).
+            if (h.start < offset - 1) {
+                tHighlights.push({
+                    start: Math.max(0, h.start),
+                    end: Math.min(h.end, offset - 1)
+                });
+            }
+
+            // Check overlap with Content [offset, infinity)
+            if (h.end > offset) {
+                contentHighlights.push({
+                    start: Math.max(0, h.start - offset),
+                    end: h.end - offset
+                });
+            }
+        });
+
+        displayHighlights = contentHighlights;
+        typeHighlights = tHighlights;
+    }
 
     return (
         <LogEntry
@@ -218,7 +260,8 @@ const LogRow = ({ index, style, logs, viewMode, matchResults, currentMatchIndex,
             entry={log}
             style={style}
             mode={viewMode}
-            highlights={matchResult?.highlights}
+            highlights={displayHighlights}
+            typeHighlights={typeHighlights}
             isCurrentMatch={isCurrentMatch}
             wordWrap={wordWrap}
             showMetadata={showMetadata}
@@ -432,12 +475,12 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
     const activeSearchText = activeSearchMode === 'filter' ? debouncedFilterText : debouncedSearchText;
 
     const matchResults = useMemo((): Map<number, MatchResult> => {
-        if (!activeSearchText || viewMode === 'HEX') {
+        if (!activeSearchText) {
             return new Map();
         }
 
         if (!isRegex) {
-            return findSimpleMatches(visibleLogs, activeSearchText, caseSensitive, includeTypeInSearch);
+            return findSimpleMatches(visibleLogs, activeSearchText, caseSensitive, includeTypeInSearch, viewMode);
         }
 
         if (!isRegexValid) {
@@ -448,8 +491,8 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
             const flags = caseSensitive ? 'g' : 'gi';
             const regex = new RegExp(activeSearchText, flags);
             return enableCrossLine
-                ? findCrossLineMatches(visibleLogs, regex, includeTypeInSearch)
-                : findSingleLineMatches(visibleLogs, regex, includeTypeInSearch);
+                ? findCrossLineMatches(visibleLogs, regex, includeTypeInSearch, viewMode)
+                : findSingleLineMatches(visibleLogs, regex, includeTypeInSearch, viewMode);
         } catch {
             return new Map();
         }
@@ -767,8 +810,9 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
         matchedLogIndices: displayMatchedLogIndices,
         wordWrap: wordWrap,
         showMetadata,
-        showControlChars
-    }), [displayLogs, viewMode, displayMatchResults, currentMatchIndex, displayMatchedLogIndices, wordWrap, showMetadata, showControlChars]);
+        showControlChars,
+        includeTypeInSearch
+    }), [displayLogs, viewMode, displayMatchResults, currentMatchIndex, displayMatchedLogIndices, wordWrap, showMetadata, showControlChars, includeTypeInSearch]);
 
     const totalMatches = displayMatchedLogIndices.length;
 
@@ -810,14 +854,12 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                     {/* FILTER INPUT (Flex 1) */}
                     <div className="relative flex-1 min-w-[200px]">
                         <Search className={cn(
-                            "w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2",
-                            viewMode === 'HEX' ? "text-muted-foreground/50" : "text-muted-foreground"
+                            "w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground",
                         )} />
 
                         <input
                             type="text"
-                            disabled={viewMode === 'HEX'}
-                            placeholder={viewMode === 'HEX' ? "Switch to ASCII" : (includeTypeInSearch ? "Filter (RX/TX ...)..." : (isRegex ? "Filter regex..." : "Filter..."))}
+                            placeholder={includeTypeInSearch ? "Filter (RX/TX ...)..." : (isRegex ? "Filter regex..." : "Filter...")}
                             title="Ctrl+F for Search mode"
                             className={cn(
                                 "w-full h-7 pl-7 pr-[115px] text-xs rounded border bg-background focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-50 disabled:cursor-not-allowed",
@@ -831,7 +873,6 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                         <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
                             <button
                                 onClick={() => updateIncludeTypeInSearch(!includeTypeInSearch)}
-                                disabled={viewMode === 'HEX'}
                                 className={cn(
                                     "w-6 h-6 flex items-center justify-center rounded text-[10px] font-bold transition-colors",
                                     "disabled:opacity-50 disabled:cursor-not-allowed",
@@ -843,7 +884,6 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                             </button>
                             <button
                                 onClick={() => setIsRegex(!isRegex)}
-                                disabled={viewMode === 'HEX'}
                                 className={cn(
                                     "w-6 h-6 flex items-center justify-center rounded text-xs font-mono font-bold transition-colors",
                                     "disabled:opacity-50 disabled:cursor-not-allowed",
@@ -853,30 +893,32 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                             >
                                 .*
                             </button>
-                            <button
-                                onClick={() => setCaseSensitive(!caseSensitive)}
-                                disabled={viewMode === 'HEX'}
-                                className={cn(
-                                    "w-6 h-6 flex items-center justify-center rounded text-xs font-bold transition-colors",
-                                    "disabled:opacity-50 disabled:cursor-not-allowed",
-                                    caseSensitive ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
-                                )}
-                                title={caseSensitive ? "Case sensitive" : "Case insensitive"}
-                            >
-                                Aa
-                            </button>
-                            <button
-                                onClick={() => setEnableCrossLine(!enableCrossLine)}
-                                disabled={viewMode === 'HEX'}
-                                className={cn(
-                                    "w-6 h-6 flex items-center justify-center rounded transition-colors",
-                                    "disabled:opacity-50 disabled:cursor-not-allowed",
-                                    enableCrossLine ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
-                                )}
-                                title={enableCrossLine ? "Cross-line allowed" : "Enable cross-line"}
-                            >
-                                <span className="font-mono text-xs font-bold">\n</span>
-                            </button>
+                            {viewMode !== 'HEX' && (
+                                <>
+                                    <button
+                                        onClick={() => setCaseSensitive(!caseSensitive)}
+                                        className={cn(
+                                            "w-6 h-6 flex items-center justify-center rounded text-xs font-bold transition-colors",
+                                            "disabled:opacity-50 disabled:cursor-not-allowed",
+                                            caseSensitive ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
+                                        )}
+                                        title={caseSensitive ? "Case sensitive" : "Case insensitive"}
+                                    >
+                                        Aa
+                                    </button>
+                                    <button
+                                        onClick={() => setEnableCrossLine(!enableCrossLine)}
+                                        className={cn(
+                                            "w-6 h-6 flex items-center justify-center rounded transition-colors",
+                                            "disabled:opacity-50 disabled:cursor-not-allowed",
+                                            enableCrossLine ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
+                                        )}
+                                        title={enableCrossLine ? "Cross-line allowed" : "Enable cross-line"}
+                                    >
+                                        <span className="font-mono text-xs font-bold">\n</span>
+                                    </button>
+                                </>
+                            )}
                         </div>
                     </div>
 
@@ -887,7 +929,6 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                             type="number"
                             min="0"
                             max="50"
-                            disabled={viewMode === 'HEX'}
                             className="w-10 h-7 px-1 text-xs text-center rounded border border-input bg-background focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-50 disabled:cursor-not-allowed"
                             value={contextLines || ''}
                             onChange={e => setContextLines(parseInt(e.target.value) || 0)}
@@ -982,6 +1023,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                         currentMatchIndex={currentMatchIndex}
                         onNext={goToNextMatch}
                         onPrev={goToPrevMatch}
+                        viewMode={viewMode}
                     />
                 )}
                 <AutoSizer

@@ -50,6 +50,7 @@ export interface UiConfig {
     inputHistory: string[];
     commandMiniVisible: boolean;
     commandMiniHeight: number;
+    commandAppendMode: 'None' | 'CR' | 'LF' | 'CRLF';
 }
 
 export interface FilesConfig {
@@ -102,7 +103,7 @@ const DEFAULT_CONFIG: AppConfig = {
     },
     send: {
         hexMode: false,
-        appendMode: 'None'
+        appendMode: 'CRLF'
     },
     ui: {
         sidebarVisible: true,
@@ -112,7 +113,8 @@ const DEFAULT_CONFIG: AppConfig = {
         inputHistory: [],
 
         commandMiniVisible: false,
-        commandMiniHeight: 120
+        commandMiniHeight: 120,
+        commandAppendMode: 'CRLF'
     },
     files: {
         commands: 'commands.md' // Default relative path

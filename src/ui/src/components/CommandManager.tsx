@@ -14,12 +14,13 @@ interface CommandManagerProps {
     content: string;
     setContent: Dispatch<SetStateAction<string>>;
     onMiniToggle?: () => void;
+    appendMode: 'None' | 'CR' | 'LF' | 'CRLF';
+    setAppendMode: (mode: 'None' | 'CR' | 'LF' | 'CRLF') => void;
 }
 
-export function CommandManager({ onSend, onLog, connected, filePath, onFilePathChange, content, setContent, onMiniToggle }: CommandManagerProps) {
+export function CommandManager({ onSend, onLog, connected, filePath, onFilePathChange, content, setContent, onMiniToggle, appendMode, setAppendMode }: CommandManagerProps) {
     const [viewMode, setViewMode] = useState<'editor' | 'grid'>('grid');
     const [wordWrap, setWordWrap] = useState<'on' | 'off'>('off');
-    const [appendMode, setAppendMode] = useState<'None' | 'CR' | 'LF' | 'CRLF'>('None');
 
     // Internal state removed, using props.
 

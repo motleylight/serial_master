@@ -21,13 +21,14 @@ interface LogEntryProps {
     style: React.CSSProperties;
     index: number;
     highlights?: HighlightRange[];
+    typeHighlights?: HighlightRange[];
     isCurrentMatch?: boolean;
     wordWrap?: boolean;
     showMetadata?: boolean;
     showControlChars?: boolean;
 }
 
-const formatHex = (data: Uint8Array): string => {
+export const formatHex = (data: Uint8Array): string => {
     return Array.from(data)
         .map(b => b.toString(16).padStart(2, '0').toUpperCase())
         .join(' ');
@@ -101,8 +102,8 @@ const renderHighlightedText = (text: string, highlights?: HighlightRange[], isCu
             <mark
                 key={idx}
                 className={cn(
-                    "bg-yellow-300/70 px-0.5 rounded-sm",
-                    isCurrentMatch && idx === 0 && "ring-2 ring-orange-500 bg-orange-300/70"
+                    "bg-yellow-200/50 px-0.5 rounded-sm text-inherit",
+                    isCurrentMatch && idx === 0 && "ring-1 ring-orange-400 bg-orange-200/60"
                 )}
             >
                 {highlightedText}
@@ -119,7 +120,7 @@ const renderHighlightedText = (text: string, highlights?: HighlightRange[], isCu
     return result;
 };
 
-export const LogEntry = React.memo(({ entry, mode, style, index, highlights, isCurrentMatch, wordWrap = false, showMetadata = true, showControlChars = false }: LogEntryProps) => {
+export const LogEntry = React.memo(({ entry, mode, style, index, highlights, typeHighlights, isCurrentMatch, wordWrap = false, showMetadata = true, showControlChars = false }: LogEntryProps) => {
     const date = new Date(entry.timestamp);
     const timeStr = date.toLocaleTimeString('en-GB', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' }) + `.${date.getMilliseconds().toString().padStart(3, '0')}`;
 
@@ -156,9 +157,12 @@ export const LogEntry = React.memo(({ entry, mode, style, index, highlights, isC
     }[entry.type];
 
     // 渲染内容（带高亮或普通）
-    const renderedContent = mode === 'HEX'
-        ? content
-        : renderHighlightedText(content, highlights, isCurrentMatch);
+    const renderedContent = renderHighlightedText(content, highlights, isCurrentMatch);
+
+    // 渲染类型（带高亮或普通）
+    const renderedType = entry.type && typeHighlights && typeHighlights.length > 0
+        ? renderHighlightedText(entry.type, typeHighlights, isCurrentMatch)
+        : entry.type;
 
     return (
         <div style={style} className={cn(
@@ -170,7 +174,7 @@ export const LogEntry = React.memo(({ entry, mode, style, index, highlights, isC
             {showMetadata && (
                 <>
                     <span className="text-gray-500 opacity-70 select-none shrink-0">[{timeStr}]</span>
-                    <span className={cn("font-bold w-8 shrink-0", typeColor)}>{entry.type}</span>
+                    <span className={cn("font-bold w-8 shrink-0", typeColor)}>{renderedType}</span>
                 </>
             )}
             <span className={cn(

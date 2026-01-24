@@ -1,6 +1,7 @@
 import { useRef, useEffect, useCallback } from 'react';
 import { cn } from '../../lib/utils';
 import { Search, X, ChevronUp, ChevronDown } from 'lucide-react';
+import { ViewMode } from './LogEntry';
 
 interface SearchOverlayProps {
     isOpen: boolean;
@@ -20,6 +21,7 @@ interface SearchOverlayProps {
     currentMatchIndex: number;
     onNext: () => void;
     onPrev: () => void;
+    viewMode: ViewMode;
 }
 
 export const SearchOverlay = ({
@@ -39,7 +41,8 @@ export const SearchOverlay = ({
     totalMatches,
     currentMatchIndex,
     onNext,
-    onPrev
+    onPrev,
+    viewMode
 }: SearchOverlayProps) => {
     const inputRef = useRef<HTMLInputElement>(null);
 
@@ -74,6 +77,14 @@ export const SearchOverlay = ({
 
     if (!isOpen) return null;
 
+    // Adjust padding based on visible buttons
+    // Base padding (search icon + gap): 28px
+    // Approx width per button: 24px + 2px gap = 26px
+    // Buttons: @ (Type), .* (Regex), Aa (Case), \n (CrossLine)
+    // HEX mode: @, .* (2 buttons) -> ~52px + cushion -> ~80px?
+    // ASCII mode: 4 buttons -> ~104px + cushion -> ~115px
+    const paddingRight = viewMode === 'HEX' ? 'pr-[80px]' : 'pr-[115px]';
+
     return (
         <div
             className="absolute top-2 right-4 z-50 bg-background border border-border rounded-lg shadow-lg p-2 flex items-center gap-2"
@@ -87,7 +98,8 @@ export const SearchOverlay = ({
                     type="text"
                     placeholder={includeTypeInSearch ? "Search (RX/TX...)..." : "Search..."}
                     className={cn(
-                        "w-48 h-7 pl-7 pr-[115px] text-xs rounded border bg-background focus:outline-none focus:ring-1 focus:ring-ring",
+                        "w-48 h-7 pl-7 text-xs rounded border bg-background focus:outline-none focus:ring-1 focus:ring-ring",
+                        paddingRight,
                         !isRegexValid ? "border-red-500 focus:ring-red-500" : "border-input"
                     )}
                     value={searchText}
@@ -116,26 +128,30 @@ export const SearchOverlay = ({
                     >
                         .*
                     </button>
-                    <button
-                        onClick={() => onCaseSensitiveChange(!caseSensitive)}
-                        className={cn(
-                            "w-6 h-6 flex items-center justify-center rounded text-xs font-bold transition-colors",
-                            caseSensitive ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
-                        )}
-                        title={caseSensitive ? "Case sensitive" : "Case insensitive"}
-                    >
-                        Aa
-                    </button>
-                    <button
-                        onClick={() => onCrossLineChange(!enableCrossLine)}
-                        className={cn(
-                            "w-6 h-6 flex items-center justify-center rounded transition-colors",
-                            enableCrossLine ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
-                        )}
-                        title={enableCrossLine ? "Cross-line allowed" : "Enable cross-line"}
-                    >
-                        <span className="font-mono text-xs font-bold">\n</span>
-                    </button>
+                    {viewMode !== 'HEX' && (
+                        <>
+                            <button
+                                onClick={() => onCaseSensitiveChange(!caseSensitive)}
+                                className={cn(
+                                    "w-6 h-6 flex items-center justify-center rounded text-xs font-bold transition-colors",
+                                    caseSensitive ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
+                                )}
+                                title={caseSensitive ? "Case sensitive" : "Case insensitive"}
+                            >
+                                Aa
+                            </button>
+                            <button
+                                onClick={() => onCrossLineChange(!enableCrossLine)}
+                                className={cn(
+                                    "w-6 h-6 flex items-center justify-center rounded transition-colors",
+                                    enableCrossLine ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
+                                )}
+                                title={enableCrossLine ? "Cross-line allowed" : "Enable cross-line"}
+                            >
+                                <span className="font-mono text-xs font-bold">\n</span>
+                            </button>
+                        </>
+                    )}
                 </div>
             </div>
 

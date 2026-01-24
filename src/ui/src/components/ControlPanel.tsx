@@ -552,19 +552,21 @@ export function ControlPanel({
                                 isHex && "font-mono"
                             )}
                         />
-                        <div className="absolute right-1 top-1/2 -translate-y-1/2 bg-white rounded-sm pl-1">
-                            <select
-                                value={appendMode}
-                                onChange={(e) => onSendConfigChange({ appendMode: e.target.value as any })}
-                                className="h-6 text-[10px] bg-transparent border-none text-muted-foreground focus:ring-0 cursor-pointer hover:bg-black/5 rounded px-1"
-                                title="Line Ending"
-                            >
-                                <option value="None">None</option>
-                                <option value="LF">\n</option>
-                                <option value="CR">\r</option>
-                                <option value="CRLF">\r\n</option>
-                            </select>
-                        </div>
+                        {!isHex && (
+                            <div className="absolute right-1 top-1/2 -translate-y-1/2 bg-white rounded-sm pl-1">
+                                <select
+                                    value={appendMode}
+                                    onChange={(e) => onSendConfigChange({ appendMode: e.target.value as any })}
+                                    className="h-6 text-[10px] bg-transparent border-none text-muted-foreground focus:ring-0 cursor-pointer hover:bg-black/5 rounded px-1"
+                                    title="Line Ending"
+                                >
+                                    <option value="None">None</option>
+                                    <option value="LF">\n</option>
+                                    <option value="CR">\r</option>
+                                    <option value="CRLF">\r\n</option>
+                                </select>
+                            </div>
+                        )}
                     </div>
                 </div>
 
