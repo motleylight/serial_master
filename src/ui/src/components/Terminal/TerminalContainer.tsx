@@ -1,7 +1,7 @@
 import { useRef, useEffect, useState, useMemo, useCallback } from 'react';
 import { type LogData, type HighlightRange, LogEntry, type ViewMode, formatLogLine } from './LogEntry';
 import { cn } from '../../lib/utils';
-import { Trash2, Save as SaveIcon, PanelRight, Search, WrapText, FolderOpen, Pilcrow } from 'lucide-react';
+import { Trash2, Save as SaveIcon, Search, WrapText, FolderOpen, Pilcrow } from 'lucide-react';
 import { save, open } from '@tauri-apps/plugin-dialog';
 import { writeTextFile, readTextFile } from '@tauri-apps/plugin-fs';
 import { useDebounce } from '../../hooks/useDebounce';
@@ -947,13 +947,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                             <span>Auto</span>
                             <span>Scroll</span>
                         </button>
-                        <button
-                            onClick={() => window.dispatchEvent(new Event('toggle-sidebar'))}
-                            className="p-1 hover:bg-black/10 rounded"
-                            title="Toggle Sidebar"
-                        >
-                            <PanelRight className="w-4 h-4 text-muted-foreground" />
-                        </button>
+
                     </div>
                 </div>
             </div>

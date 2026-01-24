@@ -1,5 +1,5 @@
 import { useState, Dispatch, SetStateAction } from 'react';
-import { Save, FolderOpen, LayoutGrid, FileText, WrapText } from 'lucide-react';
+import { Save, FolderOpen, LayoutGrid, FileText, WrapText, Minimize2 } from 'lucide-react';
 import { save, open } from '@tauri-apps/plugin-dialog';
 import { writeTextFile } from '@tauri-apps/plugin-fs';
 import { CommandEditor } from './CommandEditor';
@@ -13,9 +13,10 @@ interface CommandManagerProps {
     onFilePathChange: (path: string) => void;
     content: string;
     setContent: Dispatch<SetStateAction<string>>;
+    onMiniToggle?: () => void;
 }
 
-export function CommandManager({ onSend, onLog, connected, filePath, onFilePathChange, content, setContent }: CommandManagerProps) {
+export function CommandManager({ onSend, onLog, connected, filePath, onFilePathChange, content, setContent, onMiniToggle }: CommandManagerProps) {
     const [viewMode, setViewMode] = useState<'editor' | 'grid'>('grid');
     const [wordWrap, setWordWrap] = useState<'on' | 'off'>('off');
     const [appendMode, setAppendMode] = useState<'None' | 'CR' | 'LF' | 'CRLF'>('None');
@@ -93,6 +94,15 @@ export function CommandManager({ onSend, onLog, connected, filePath, onFilePathC
                         <button onClick={handleSaveAs} className="p-1 hover:bg-accent/50 rounded border border-transparent hover:border-border text-muted-foreground hover:text-foreground transition-colors" title="Save As...">
                             <Save className="w-3.5 h-3.5" />
                         </button>
+                        {onMiniToggle && (
+                            <button
+                                onClick={onMiniToggle}
+                                className="p-1 rounded border transition-colors ml-1 hover:bg-accent/50 border-transparent hover:border-border text-muted-foreground hover:text-foreground"
+                                title="Minimize to Banner Mode"
+                            >
+                                <Minimize2 className="w-3.5 h-3.5" />
+                            </button>
+                        )}
                     </div>
                 </div>
 

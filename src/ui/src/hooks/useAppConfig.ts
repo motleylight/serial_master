@@ -48,6 +48,7 @@ export interface UiConfig {
     showTimestamp: boolean;
     inputDraft: string;
     inputHistory: string[];
+    commandMiniVisible: boolean;
 }
 
 export interface FilesConfig {
@@ -103,7 +104,8 @@ const DEFAULT_CONFIG: AppConfig = {
         sidebarWidth: 288,
         showTimestamp: true,
         inputDraft: '',
-        inputHistory: []
+        inputHistory: [],
+        commandMiniVisible: false
     },
     files: {
         commands: 'commands.md' // Default relative path

@@ -1,5 +1,7 @@
 import { Component, ErrorInfo, ReactNode } from 'react';
 import { Layout } from './components/Layout';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+import { PhysicalSize } from '@tauri-apps/api/dpi';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { SerialService, SerialConfig as IpcSerialConfig } from './services/ipc';
 import { TerminalContainer } from './components/Terminal/TerminalContainer';
@@ -17,6 +19,7 @@ import { DashboardView } from './components/DashboardView';
 import { SplitView } from './components/SplitView';
 import { ConnectionDialog } from './components/ConnectionDialog';
 import { useCommandFile } from './hooks/useCommandFile';
+import { CommandMini } from './components/CommandMini';
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean, error: Error | null }> {
   constructor(props: { children: ReactNode }) {
@@ -105,6 +108,93 @@ function App() {
     }
   }, [loaded, initPort, serialConfig, ports]);
 
+  // Render State for Sidebar to manage smooth transition
+  const [renderSidebar, setRenderSidebar] = useState(uiConfig.sidebarVisible);
+  const mainContentRef = useRef<HTMLDivElement>(null);
+
+  // Sync initial state
+  useEffect(() => {
+    if (!loaded) return;
+    if (renderSidebar !== uiConfig.sidebarVisible) {
+      setRenderSidebar(uiConfig.sidebarVisible);
+    }
+  }, [loaded]);
+
+  // Main Transition Logic
+  useEffect(() => {
+    if (!loaded) return;
+    if (uiConfig.sidebarVisible === renderSidebar) return;
+
+    const transition = async () => {
+      try {
+        const appWindow = getCurrentWindow();
+        const factor = await appWindow.scaleFactor();
+        const sidebarW = uiConfig.sidebarWidth;
+        const deltaPhysical = Math.round(sidebarW * factor);
+
+        if (uiConfig.sidebarVisible) {
+          // OPENING
+          // 1. Lock Main Content Width immediately
+          if (mainContentRef.current) {
+            const width = mainContentRef.current.getBoundingClientRect().width;
+            mainContentRef.current.style.flex = 'none';
+            mainContentRef.current.style.width = `${width}px`;
+          }
+
+          // 2. Resize Window
+          const size = await appWindow.innerSize();
+          await appWindow.setSize(new PhysicalSize(size.width + deltaPhysical, size.height));
+
+          // 3. Show Sidebar quickly
+          setRenderSidebar(true);
+
+          // 4. Unlock after window grow completes
+          setTimeout(() => {
+            if (mainContentRef.current) {
+              mainContentRef.current.style.flex = '';
+              mainContentRef.current.style.width = '';
+            }
+          }, 400); // 400ms buffer for OS/Window growth
+
+        } else {
+          // CLOSING
+          // 1. Lock Main Content Width to prevent expansion
+          if (mainContentRef.current) {
+            const width = mainContentRef.current.getBoundingClientRect().width;
+            mainContentRef.current.style.flex = 'none';
+            mainContentRef.current.style.width = `${width}px`;
+          }
+
+          // 2. Hide Sidebar Immediately (DOM removal)
+          // This creates a gap on the right because Main Content is locked
+          setRenderSidebar(false);
+
+          // 3. Resize Window
+          const size = await appWindow.innerSize();
+          await appWindow.setSize(new PhysicalSize(size.width - deltaPhysical, size.height));
+
+          // 4. Unlock Main Content after window shrink + buffer
+          setTimeout(() => {
+            if (mainContentRef.current) {
+              mainContentRef.current.style.flex = '';
+              mainContentRef.current.style.width = '';
+              mainContentRef.current.classList.add('flex-1');
+            }
+          }, 300);
+        }
+      } catch (err) {
+        console.error('Transition failed:', err);
+        // Fallback to sync state
+        setRenderSidebar(uiConfig.sidebarVisible);
+      }
+    };
+
+    transition();
+
+  }, [uiConfig.sidebarVisible, loaded, uiConfig.sidebarWidth]); // Depend on Config changes
+
+
+
   // Initialize Default Port from Config
   useEffect(() => {
     // If store is empty, init a default port from config
@@ -121,6 +211,7 @@ function App() {
   const [showScriptEditor, setShowScriptEditor] = useState(false);
   const [showPortSharing, setShowPortSharing] = useState(false);
   const [showAddDialog, setShowAddDialog] = useState(false);
+  const [commandMiniCollapsed, setCommandMiniCollapsed] = useState(false);
 
   // Buffer for batch updates - Map<portId, LogData[]>
   const logBufferRef = useRef<Map<string, LogData[]>>(new Map());
@@ -471,10 +562,10 @@ function App() {
               <div className="flex flex-col h-full overflow-hidden relative">
                 <div className="flex-1 flex min-h-0 relative">
 
-                  <div className="flex-1 flex flex-col min-w-0">
+                  <div className="flex-1 flex flex-col min-w-0" ref={mainContentRef}>
                     <div className="flex-1 min-h-0 relative">
                       <div className="absolute inset-0 p-2 pb-0">
-                        <div className="h-full border border-border/40 rounded-md overflow-hidden shadow-inner bg-white">
+                        <div className="h-full border border-border/40 rounded-md overflow-hidden shadow-inner bg-white relative">
                           {activePortId ? (
                             <TerminalContainer
                               logs={logs}
@@ -496,9 +587,35 @@ function App() {
                               </button>
                             </div>
                           )}
+
+
                         </div>
                       </div>
                     </div>
+
+
+
+                    {/* Mini Command Bar - Banner Style with Collapsible Logic */}
+                    {activePortId && uiConfig.commandMiniVisible && (
+                      <div className="px-2 pb-1 transition-all duration-300 ease-in-out">
+                        <div className={cn(
+                          "overflow-hidden transition-all duration-300 ease-in-out origin-bottom",
+                          commandMiniCollapsed ? "max-h-0 opacity-0 scale-y-95" : "max-h-[200px] opacity-100 scale-y-100"
+                        )}>
+                          <CommandMini
+                            content={commandContent}
+                            onSend={handleSend}
+                            onLog={(msg) => activePortId && addSystemLog(activePortId, msg, 'SYS')}
+                            connected={connected}
+                            appendMode={config.send.appendMode}
+                            onClose={() => updateUiConfig({
+                              commandMiniVisible: false,
+                              sidebarVisible: true
+                            })}
+                          />
+                        </div>
+                      </div>
+                    )}
 
                     <div className="p-2 pt-0">
                       {activePortId ? (
@@ -517,6 +634,11 @@ function App() {
                           onUiUpdate={updateUiConfig}
                           terminalConfig={config.terminal}
                           onTerminalConfigChange={updateTerminalConfig}
+
+                          // Mini Toggle Props
+                          showMiniToggle={uiConfig.commandMiniVisible}
+                          isMiniCollapsed={commandMiniCollapsed}
+                          onMiniCollapse={setCommandMiniCollapsed}
                         />
                       ) : <div className="p-2 text-center text-xs text-muted-foreground border-t">No Active Port</div>}
                     </div>
@@ -533,7 +655,7 @@ function App() {
                   <div
                     className={cn(
                       "w-1 bg-border/50 hover:bg-primary/50 cursor-col-resize z-20 flex items-center justify-center transition-colors touch-none",
-                      !uiConfig.sidebarVisible && "hidden"
+                      !renderSidebar && "hidden"
                     )}
                     onMouseDown={(e) => {
                       const startX = e.clientX;
@@ -556,13 +678,13 @@ function App() {
                   />
 
                   <div
-                    style={{ width: uiConfig.sidebarVisible ? uiConfig.sidebarWidth : 0 }}
+                    style={{ width: renderSidebar ? uiConfig.sidebarWidth : 0 }}
                     className={cn(
-                      "border-l border-border bg-background flex flex-col transition-[width] duration-0 ease-linear",
-                      !uiConfig.sidebarVisible && "overflow-hidden border-l-0"
+                      "border-l border-border bg-background flex flex-col",
+                      !renderSidebar && "overflow-hidden border-l-0"
                     )}
                   >
-                    <div className="flex-1 p-2 pb-0 relative min-h-0">
+                    <div className="flex-1 p-2 pb-0 relative min-h-0 animate-in fade-in duration-300">
                       <CommandManager
                         onSend={handleSend}
                         onLog={(msg) => activePortId && addSystemLog(activePortId, msg, 'SYS')}
@@ -571,6 +693,11 @@ function App() {
                         onFilePathChange={(path) => updateFilesConfig({ commands: path })}
                         content={commandContent}
                         setContent={setCommandContent}
+
+                        onMiniToggle={() => updateUiConfig({
+                          commandMiniVisible: true,
+                          sidebarVisible: false
+                        })}
                       />
                     </div>
                   </div>
@@ -594,7 +721,7 @@ function App() {
           </div>
         </div>
       </Layout>
-    </ErrorBoundary>
+    </ErrorBoundary >
   );
 }
 

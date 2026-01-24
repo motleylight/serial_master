@@ -1,7 +1,7 @@
 import { useState, useEffect, KeyboardEvent, useRef } from "react";
 import { SerialService, SerialConfig, SerialPortInfo } from "../services/ipc";
 import { cn } from "../lib/utils";
-import { RefreshCw, Link, Link2Off, Send, ChevronDown, X } from "lucide-react";
+import { RefreshCw, Link, Link2Off, Send, ChevronDown, ChevronUp, X, Maximize2 } from "lucide-react";
 import { HexSwitch } from "./ui/HexSwitch";
 import { PortSelect } from "./ui/PortSelect";
 import { PortSharingToggle } from "./PortSharingToggle";
@@ -25,6 +25,9 @@ interface ControlPanelProps {
     onUiUpdate: (updates: Partial<UiConfig>) => void;
     terminalConfig: TerminalConfig;
     onTerminalConfigChange: (config: Partial<TerminalConfig>) => void;
+    showMiniToggle?: boolean;
+    isMiniCollapsed?: boolean;
+    onMiniCollapse?: (collapsed: boolean) => void;
 }
 
 export function ControlPanel({
@@ -42,6 +45,9 @@ export function ControlPanel({
     onUiUpdate,
     terminalConfig,
     onTerminalConfigChange,
+    showMiniToggle,
+    isMiniCollapsed,
+    onMiniCollapse
 }: ControlPanelProps) {
     // --- Settings Logic ---
     const [ports, setPorts] = useState<SerialPortInfo[]>([]);
@@ -215,7 +221,43 @@ export function ControlPanel({
     return (
         <div className="flex flex-col border-t border-border bg-muted/20">
             {/* Top Row: Settings */}
-            <div className="flex items-center gap-1.5 p-1.5 border-b border-border/50 text-xs overflow-hidden">
+            <div className="flex items-center gap-1.5 p-1.5 border-b border-border/50 text-xs overflow-hidden relative group/handle">
+                {/* Mini Window Toggle & Maximize Handle */}
+                {showMiniToggle && (
+                    <div className="absolute left-1/2 -top-[1px] -translate-x-1/2 z-20 flex items-start gap-1 p-0">
+                        {/* Toggle Button */}
+                        <button
+                            onClick={() => onMiniCollapse?.(!isMiniCollapsed)}
+                            className={cn(
+                                "h-4 flex items-center justify-center rounded-b-md shadow-sm border border-t-0 border-border/60 transition-all",
+                                "bg-background/95 hover:bg-accent cursor-pointer group/handle",
+                                !isMiniCollapsed ? "w-12 bg-primary/5 hover:bg-primary/10 border-primary/20" : "w-12"
+                            )}
+                            title={isMiniCollapsed ? "Show Shortcuts" : "Hide Shortcuts"}
+                        >
+                            {isMiniCollapsed ? (
+                                <ChevronUp className="w-3 h-3 text-muted-foreground/70 group-hover/handle:text-primary transition-colors" />
+                            ) : (
+                                <ChevronDown className="w-3 h-3 text-muted-foreground/70 group-hover/handle:text-primary transition-colors" />
+                            )}
+                        </button>
+
+                        {/* Maximize Button (Only when collapsed) */}
+                        {isMiniCollapsed && (
+                            <button
+                                onClick={() => onUiUpdate({ commandMiniVisible: false, sidebarVisible: true })}
+                                className={cn(
+                                    "h-4 w-6 flex items-center justify-center rounded-b-md shadow-sm border border-t-0 border-border/60 transition-all",
+                                    "bg-background/95 hover:bg-accent cursor-pointer group/maximize"
+                                )}
+                                title="Open Sidebar"
+                            >
+                                <Maximize2 className="w-2.5 h-2.5 text-muted-foreground/70 group-hover/maximize:text-primary transition-colors" />
+                            </button>
+                        )}
+                    </div>
+                )}
+
                 {/* Scrollable Container for Settings */}
                 <div className="flex items-center gap-1.5 flex-1 min-w-0 overflow-hidden">
                     {/* Port Selection (Custom Dropdown) */}
