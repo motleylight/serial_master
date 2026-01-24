@@ -34,7 +34,7 @@ export interface TerminalConfig {
     wordWrap: boolean;
     showControlChars: boolean; // Display \r\n characters
     showMetadata: boolean; // Display timestamp & type info
-    searchMode: 'search' | 'filter';
+    includeTypeInSearch: boolean; // Include RX/TX/SYS/ERR type in search
 }
 
 export interface SendConfig {
@@ -92,7 +92,7 @@ const DEFAULT_CONFIG: AppConfig = {
         wordWrap: false,
         showControlChars: false,
         showMetadata: true,
-        searchMode: 'search',
+        includeTypeInSearch: false, // Default off
     },
     send: {
         hexMode: false,
@@ -115,8 +115,8 @@ const DEFAULT_CONFIG: AppConfig = {
     layout: {
         mode: 'focus',
         splitPanes: [
-            { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, searchMode: 'search' } },
-            { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, searchMode: 'search' } }
+            { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false } },
+            { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false } }
         ]
     }
 };

@@ -1,13 +1,14 @@
 import { useRef, useEffect, useState, useMemo, useCallback } from 'react';
 import { type LogData, type HighlightRange, LogEntry, type ViewMode, formatLogLine } from './LogEntry';
 import { cn } from '../../lib/utils';
-import { Trash2, Save as SaveIcon, PanelRight, Search, ChevronUp, ChevronDown, ChevronRight, WrapText, FolderOpen, Pilcrow } from 'lucide-react';
+import { Trash2, Save as SaveIcon, PanelRight, Search, WrapText, FolderOpen, Pilcrow } from 'lucide-react';
 import { save, open } from '@tauri-apps/plugin-dialog';
 import { writeTextFile, readTextFile } from '@tauri-apps/plugin-fs';
 import { useDebounce } from '../../hooks/useDebounce';
 import { List, type ListImperativeAPI, type RowComponentProps } from 'react-window';
 import { AutoSizer } from 'react-virtualized-auto-sizer';
 import { TerminalConfig } from '../../hooks/useAppConfig';
+import { SearchOverlay } from './SearchOverlay';
 
 interface TerminalContainerProps {
     logs: LogData[];
@@ -35,11 +36,18 @@ interface MatchResult {
     highlights: HighlightRange[];
 }
 
-const getLogText = (log: LogData): string => {
+const getLogText = (log: LogData, includeType: boolean = false): string => {
+    let content = '';
     if (typeof log.data === 'string') {
-        return log.data;
+        content = log.data;
+    } else {
+        content = textDecoder.decode(log.data);
     }
-    return textDecoder.decode(log.data);
+
+    if (includeType) {
+        return `${log.type} ${content}`;
+    }
+    return content;
 };
 
 
@@ -58,13 +66,14 @@ const getLogText = (log: LogData): string => {
 const findSimpleMatches = (
     logs: LogData[],
     searchStr: string,
-    caseSensitive: boolean
+    caseSensitive: boolean,
+    includeType: boolean = false
 ): Map<number, MatchResult> => {
     const results = new Map<number, MatchResult>();
     const needle = caseSensitive ? searchStr : searchStr.toLowerCase();
 
     for (let i = 0; i < logs.length; i++) {
-        const text = getLogText(logs[i]);
+        const text = getLogText(logs[i], includeType);
         const haystack = caseSensitive ? text : text.toLowerCase();
         const highlights: HighlightRange[] = [];
 
@@ -88,12 +97,13 @@ const findSimpleMatches = (
 // 单行正则匹配
 const findSingleLineMatches = (
     logs: LogData[],
-    pattern: RegExp
+    pattern: RegExp,
+    includeType: boolean = false
 ): Map<number, MatchResult> => {
     const results = new Map<number, MatchResult>();
 
     for (let i = 0; i < logs.length; i++) {
-        const text = getLogText(logs[i]);
+        const text = getLogText(logs[i], includeType);
         const highlights: HighlightRange[] = [];
 
         pattern.lastIndex = 0;
@@ -117,7 +127,8 @@ const findSingleLineMatches = (
 // 跨行正则匹配
 const findCrossLineMatches = (
     logs: LogData[],
-    pattern: RegExp
+    pattern: RegExp,
+    includeType: boolean = false
 ): Map<number, MatchResult> => {
     const results = new Map<number, MatchResult>();
     const addedHighlights = new Map<number, Set<string>>();
@@ -128,7 +139,7 @@ const findCrossLineMatches = (
 
         for (let i = start; i < Math.min(start + MAX_CROSS_LINES, logs.length); i++) {
             const lineStart = windowText.length;
-            const text = getLogText(logs[i]);
+            const text = getLogText(logs[i], includeType);
             windowText += text;
             const lineEnd = windowText.length;
             lineRanges.push({ logIdx: i, start: lineStart, end: lineEnd });
@@ -223,7 +234,12 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
     const [wordWrap, setWordWrap] = useState(config.wordWrap);
     const [showMetadata, setShowMetadata] = useState(config.showMetadata);
     const [showControlChars, setShowControlChars] = useState(config.showControlChars);
-    const [searchMode, setSearchMode] = useState<SearchMode>(config.searchMode);
+    const [includeTypeInSearch, setIncludeTypeInSearch] = useState(config.includeTypeInSearch ?? false);
+
+    // Search overlay state (for Ctrl+F search mode)
+    const [searchOverlayOpen, setSearchOverlayOpen] = useState(false);
+    // Current mode: 'filter' is default (toolbar), 'search' is overlay
+    const [activeSearchMode, setActiveSearchMode] = useState<SearchMode>('filter');
 
     // Sync from config (External updates)
     useEffect(() => {
@@ -247,8 +263,8 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
     }, [config.showControlChars]);
 
     useEffect(() => {
-        setSearchMode(config.searchMode);
-    }, [config.searchMode]);
+        setIncludeTypeInSearch(config.includeTypeInSearch ?? false);
+    }, [config.includeTypeInSearch]);
 
     // Helper to update both local and config
     const updateAutoScroll = useCallback((val: boolean) => {
@@ -279,13 +295,13 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
         onConfigChange({ showControlChars: val });
     }, [onConfigChange]);
 
-    const updateSearchMode = useCallback((val: SearchMode) => {
-        setSearchMode(val);
-        onConfigChange({ searchMode: val });
+    const updateIncludeTypeInSearch = useCallback((val: boolean) => {
+        setIncludeTypeInSearch(val);
+        onConfigChange({ includeTypeInSearch: val });
     }, [onConfigChange]);
 
     const [searchText, setSearchText] = useState('');
-    const [replaceText, setReplaceText] = useState('');
+    const [filterText, setFilterText] = useState('');
     const [contextLines, setContextLines] = useState(0);
     const [currentMatchIndex, setCurrentMatchIndex] = useState(0);
 
@@ -294,12 +310,9 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
     const [caseSensitive, setCaseSensitive] = useState(false);
     const [enableCrossLine, setEnableCrossLine] = useState(false);
 
-    // 展开替换行（VSCode 风格）
-    const [showReplace, setShowReplace] = useState(false);
-
     // ... useDebounce hooks
     const debouncedSearchText = useDebounce(searchText, 300);
-    const debouncedReplaceText = useDebounce(replaceText, 300);
+    const debouncedFilterText = useDebounce(filterText, 300);
     const debouncedContextLines = useDebounce(contextLines, 300);
 
     const [isRegexValid, setIsRegexValid] = useState(true);
@@ -415,13 +428,16 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
         return logs.filter(log => log.type !== 'SYS');
     }, [logs, showMetadata]);
 
+    // Determine which search text to use based on active mode
+    const activeSearchText = activeSearchMode === 'filter' ? debouncedFilterText : debouncedSearchText;
+
     const matchResults = useMemo((): Map<number, MatchResult> => {
-        if (!debouncedSearchText || viewMode === 'HEX') {
+        if (!activeSearchText || viewMode === 'HEX') {
             return new Map();
         }
 
         if (!isRegex) {
-            return findSimpleMatches(visibleLogs, debouncedSearchText, caseSensitive);
+            return findSimpleMatches(visibleLogs, activeSearchText, caseSensitive, includeTypeInSearch);
         }
 
         if (!isRegexValid) {
@@ -430,14 +446,14 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
 
         try {
             const flags = caseSensitive ? 'g' : 'gi';
-            const regex = new RegExp(debouncedSearchText, flags);
+            const regex = new RegExp(activeSearchText, flags);
             return enableCrossLine
-                ? findCrossLineMatches(visibleLogs, regex)
-                : findSingleLineMatches(visibleLogs, regex);
+                ? findCrossLineMatches(visibleLogs, regex, includeTypeInSearch)
+                : findSingleLineMatches(visibleLogs, regex, includeTypeInSearch);
         } catch {
             return new Map();
         }
-    }, [visibleLogs, debouncedSearchText, isRegex, isRegexValid, caseSensitive, viewMode, enableCrossLine]);
+    }, [visibleLogs, activeSearchText, isRegex, isRegexValid, caseSensitive, viewMode, enableCrossLine, includeTypeInSearch]);
 
     const matchedLogIndices = useMemo(() => {
         return Array.from(matchResults.keys()).sort((a, b) => a - b);
@@ -448,22 +464,13 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
     }, [matchedLogIndices.length]);
 
     const { filterResult, filterIndexMap } = useMemo(() => {
-        if (!debouncedSearchText) {
+        if (!activeSearchText) {
             return { filterResult: visibleLogs, filterIndexMap: null };
         }
 
         const matchIndices = new Set(matchResults.keys());
         if (matchIndices.size === 0) {
             return { filterResult: [] as LogData[], filterIndexMap: new Map<number, number>() };
-        }
-
-        let regex: RegExp | null = null;
-        if (isRegex && isRegexValid) {
-            try {
-                regex = new RegExp(debouncedSearchText, caseSensitive ? 'g' : 'gi');
-            } catch {
-                // ignore
-            }
         }
 
         const linesToShow = new Set<number>();
@@ -494,27 +501,17 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
             prevIdx = idx;
 
             const log = visibleLogs[idx];
-            const isDirectMatch = matchIndices.has(idx);
-            let modifiedLog = log;
-
-            if (isDirectMatch && showReplace && debouncedReplaceText && regex) {
-                try {
-                    const textContent = getLogText(log);
-                    const newContent = textContent.replace(regex, debouncedReplaceText);
-                    modifiedLog = { ...log, data: newContent };
-                } catch {
-                    // ignore
-                }
-            }
+            const modifiedLog = log;
 
             indexMap.set(idx, result.length);
             result.push(modifiedLog);
         });
 
         return { filterResult: result, filterIndexMap: indexMap };
-    }, [visibleLogs, debouncedSearchText, debouncedReplaceText, showReplace, debouncedContextLines, matchResults, isRegex, isRegexValid, caseSensitive]);
+    }, [visibleLogs, debouncedFilterText, debouncedContextLines, matchResults, isRegex, isRegexValid, caseSensitive]);
 
-    const displayLogs = searchMode === 'filter' ? filterResult : visibleLogs;
+    // activeSearchMode: 'filter' = toolbar filter (default), 'search' = overlay search
+    const displayLogs = activeSearchMode === 'filter' ? filterResult : visibleLogs;
 
     // 获取指定行的高度（带缓存）
     const getRowHeight = useCallback((index: number): number => {
@@ -539,7 +536,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
     }, [wordWrap, displayLogs, containerWidth, estimateRowHeight]);
 
     const displayMatchResults = useMemo((): Map<number, MatchResult> => {
-        if (searchMode !== 'filter' || !filterIndexMap) {
+        if (activeSearchMode !== 'filter' || !filterIndexMap) {
             return matchResults;
         }
 
@@ -555,7 +552,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
         });
 
         return newResults;
-    }, [searchMode, filterIndexMap, matchResults]);
+    }, [activeSearchMode, filterIndexMap, matchResults]);
 
     const displayMatchedLogIndices = useMemo(() => {
         return Array.from(displayMatchResults.keys()).sort((a, b) => a - b);
@@ -603,6 +600,14 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
+            // Ctrl+F to open search overlay
+            if (e.ctrlKey && e.key === 'f') {
+                e.preventDefault();
+                setSearchOverlayOpen(true);
+                setActiveSearchMode('search');
+                return;
+            }
+
             if (e.key === 'F3' || (e.key === 'Enter' && document.activeElement?.tagName === 'INPUT')) {
                 e.preventDefault();
                 if (e.shiftKey) {
@@ -611,13 +616,16 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                     goToNextMatch();
                 }
             } else if (e.key === 'Escape') {
-                setSearchText('');
+                if (searchOverlayOpen) {
+                    setSearchOverlayOpen(false);
+                    setActiveSearchMode('filter');
+                }
             }
         };
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [goToNextMatch, goToPrevMatch]);
+    }, [goToNextMatch, goToPrevMatch, searchOverlayOpen]);
 
     useEffect(() => {
         if (autoScroll && listRef.current && displayLogs.length > 0) {
@@ -766,77 +774,41 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
 
     return (
         <div className="flex flex-col h-full w-full">
-            {/* Toolbar - Grid Layout for Strict Alignment */}
+            {/* Toolbar - Simplified Single Row Layout */}
             <div className="border-b border-border bg-muted">
-                {/* Single Grid Container for both rows - columns are shared */}
-                <div
-                    className="grid items-center px-2 py-1 gap-x-2 gap-y-1"
-                    style={{
-                        gridTemplateColumns: 'auto minmax(240px,1fr) auto auto',
-                        gridTemplateRows: showReplace ? 'auto auto' : 'auto'
-                    }}
-                >
-                    {/* ROW 1: Main Controls */}
-                    {/* COL 1: LEFT CONTROLS + SEARCH/FILTER TOGGLE */}
-                    <div className="flex items-center gap-2 justify-start overflow-hidden">
-                        <div className="flex items-center gap-1 shrink-0">
-                            <button onClick={onClear} className="shrink-0 p-1 hover:bg-black/10 rounded" title="Clear Output">
-                                <Trash2 className="w-4 h-4 text-muted-foreground" />
+                <div className="flex items-center px-2 py-1 gap-2">
+                    {/* LEFT CONTROLS: Clear, Load, Save, Info */}
+                    <div className="flex items-center gap-1 shrink-0">
+                        <button onClick={onClear} className="shrink-0 p-1 hover:bg-black/10 rounded" title="Clear Output">
+                            <Trash2 className="w-4 h-4 text-muted-foreground" />
+                        </button>
+                        {setLogs && (
+                            <button onClick={handleLoadLog} className="shrink-0 p-1 hover:bg-black/10 rounded" title="Load Log">
+                                <FolderOpen className="w-4 h-4 text-muted-foreground" />
                             </button>
-                            {setLogs && (
-                                <button onClick={handleLoadLog} className="shrink-0 p-1 hover:bg-black/10 rounded" title="Load Log">
-                                    <FolderOpen className="w-4 h-4 text-muted-foreground" />
-                                </button>
+                        )}
+                        <button onClick={handleSaveLog} className="shrink-0 p-1 hover:bg-black/10 rounded" title="Save Log">
+                            <SaveIcon className="w-4 h-4 text-muted-foreground" />
+                        </button>
+
+                        <div className="shrink-0 h-4 w-[1px] bg-border mx-1" />
+
+                        <button
+                            onClick={() => updateShowMetadata(!showMetadata)}
+                            className={cn(
+                                "shrink-0 px-2 py-0.5 rounded text-[10px] font-medium border border-transparent transition-colors whitespace-nowrap",
+                                showMetadata ? "bg-primary/10 text-primary border-primary/20" : "text-muted-foreground hover:bg-black/5"
                             )}
-                            <button onClick={handleSaveLog} className="shrink-0 p-1 hover:bg-black/10 rounded" title="Save Log">
-                                <SaveIcon className="w-4 h-4 text-muted-foreground" />
-                            </button>
+                            title="Toggle Timestamp & Info & SYS messages"
+                        >
+                            Info
+                        </button>
 
-                            <div className="shrink-0 h-4 w-[1px] bg-border mx-1" />
-
-                            <button
-                                onClick={() => updateShowMetadata(!showMetadata)}
-                                className={cn(
-                                    "shrink-0 px-2 py-0.5 rounded text-[10px] font-medium border border-transparent transition-colors whitespace-nowrap",
-                                    showMetadata ? "bg-primary/10 text-primary border-primary/20" : "text-muted-foreground hover:bg-black/5"
-                                )}
-                                title="Toggle Timestamp & Info & SYS messages"
-                            >
-                                Info
-                            </button>
-
-                            <div className="shrink-0 h-4 w-[1px] bg-border mx-1" />
-                        </div>
-
-                        {/* SEARCH/FILTER TOGGLE (Fixed 110px, can be clipped) */}
-                        <div className="flex rounded-md border border-input overflow-hidden shrink-0 w-[110px]">
-                            <button
-                                onClick={() => updateSearchMode('search')}
-                                disabled={viewMode === 'HEX'}
-                                className={cn(
-                                    "flex-1 px-0 py-1 text-xs font-medium transition-colors text-center",
-                                    "disabled:opacity-50 disabled:cursor-not-allowed",
-                                    searchMode === 'search' ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-muted"
-                                )}
-                            >
-                                Search
-                            </button>
-                            <button
-                                onClick={() => updateSearchMode('filter')}
-                                disabled={viewMode === 'HEX'}
-                                className={cn(
-                                    "flex-1 px-0 py-1 text-xs font-medium transition-colors border-l border-input text-center",
-                                    "disabled:opacity-50 disabled:cursor-not-allowed",
-                                    searchMode === 'filter' ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-muted"
-                                )}
-                            >
-                                Filter
-                            </button>
-                        </div>
+                        <div className="shrink-0 h-4 w-[1px] bg-border mx-1" />
                     </div>
 
-                    {/* COL 3: SEARCH INPUT (Flex 1fr) */}
-                    <div className="relative w-full">
+                    {/* FILTER INPUT (Flex 1) */}
+                    <div className="relative flex-1 min-w-[200px]">
                         <Search className={cn(
                             "w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2",
                             viewMode === 'HEX' ? "text-muted-foreground/50" : "text-muted-foreground"
@@ -845,18 +817,30 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                         <input
                             type="text"
                             disabled={viewMode === 'HEX'}
-                            placeholder={viewMode === 'HEX' ? "Switch to ASCII" : (isRegex ? "Regex..." : "Text...")}
-                            title="F3 Next, Shift+F3 Prev"
+                            placeholder={viewMode === 'HEX' ? "Switch to ASCII" : (includeTypeInSearch ? "Filter (RX/TX ...)..." : (isRegex ? "Filter regex..." : "Filter..."))}
+                            title="Ctrl+F for Search mode"
                             className={cn(
-                                "w-full h-7 pl-7 pr-[90px] text-xs rounded border bg-background focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-50 disabled:cursor-not-allowed",
+                                "w-full h-7 pl-7 pr-[115px] text-xs rounded border bg-background focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-50 disabled:cursor-not-allowed",
                                 !isRegexValid ? "border-red-500 focus:ring-red-500" : "border-input"
                             )}
-                            value={searchText}
-                            onChange={e => setSearchText(e.target.value)}
+                            value={filterText}
+                            onChange={e => setFilterText(e.target.value)}
                         />
 
                         {/* Option Buttons (Inside Input) */}
                         <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+                            <button
+                                onClick={() => updateIncludeTypeInSearch(!includeTypeInSearch)}
+                                disabled={viewMode === 'HEX'}
+                                className={cn(
+                                    "w-6 h-6 flex items-center justify-center rounded text-[10px] font-bold transition-colors",
+                                    "disabled:opacity-50 disabled:cursor-not-allowed",
+                                    includeTypeInSearch ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
+                                )}
+                                title={includeTypeInSearch ? "Search includes type (RX/TX/SYS/ERR)" : "Search content only"}
+                            >
+                                @
+                            </button>
                             <button
                                 onClick={() => setIsRegex(!isRegex)}
                                 disabled={viewMode === 'HEX'}
@@ -896,148 +880,116 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                         </div>
                     </div>
 
-                    {/* COL 4: INFO / NAV (Can shrink) */}
-                    <div className="flex items-center gap-2 justify-start overflow-hidden">
-                        {/* Match Count */}
-                        {searchText && (
-                            <span className={cn(
-                                "text-[10px] text-muted-foreground bg-black/5 px-2 py-1 rounded whitespace-nowrap text-center min-w-[3em]",
-                            )}>
-                                {searchMode === 'search'
-                                    ? (totalMatches > 0 ? `${currentMatchIndex + 1} of ${totalMatches}` : 'No results')
-                                    : `${totalMatches} results`
-                                }
-                            </span>
-                        )}
-
-                        {/* Nav Buttons (Search) OR Expand (Filter) */}
-                        {searchMode === 'search' ? (
-                            <div className="flex items-center gap-1">
-                                <button onClick={goToPrevMatch} disabled={totalMatches === 0} className="p-1 hover:bg-black/10 rounded disabled:opacity-30" title="Previous Match (Shift+F3)">
-                                    <ChevronUp className="w-4 h-4 text-muted-foreground" />
-                                </button>
-                                <button onClick={goToNextMatch} disabled={totalMatches === 0} className="p-1 hover:bg-black/10 rounded disabled:opacity-30" title="Next Match (F3)">
-                                    <ChevronDown className="w-4 h-4 text-muted-foreground" />
-                                </button>
-                            </div>
-                        ) : (
-                            <button
-                                onClick={() => setShowReplace(!showReplace)}
-                                disabled={viewMode === 'HEX'}
-                                className={cn(
-                                    "p-1 rounded transition-transform",
-                                    "disabled:opacity-50 disabled:cursor-not-allowed",
-                                    "hover:bg-black/5"
-                                )}
-                                title={showReplace ? "Collapse advanced options" : "Expand advanced options"}
-                            >
-                                <ChevronRight className={cn(
-                                    "w-4 h-4 text-muted-foreground transition-transform",
-                                    showReplace && "rotate-90"
-                                )} />
-                            </button>
-                        )}
+                    {/* CTX Input (Always visible) */}
+                    <div className="flex items-center gap-1 shrink-0">
+                        <span className="text-[10px] font-medium text-muted-foreground" title="Context lines">Ctx:</span>
+                        <input
+                            type="number"
+                            min="0"
+                            max="50"
+                            disabled={viewMode === 'HEX'}
+                            className="w-10 h-7 px-1 text-xs text-center rounded border border-input bg-background focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-50 disabled:cursor-not-allowed"
+                            value={contextLines || ''}
+                            onChange={e => setContextLines(parseInt(e.target.value) || 0)}
+                            title="Number of context lines around matches"
+                        />
                     </div>
 
-                    {/* COL 5: RIGHT CONTROLS (Can shrink) */}
-                    <div className="flex items-center gap-2 justify-end overflow-hidden">
-                        <div className="h-4 w-[1px] bg-border mx-1" />
-                        <div className="flex gap-1">
-                            <button
-                                onClick={() => updateShowControlChars(!showControlChars)}
-                                className={cn(
-                                    "p-1 rounded transition-colors",
-                                    showControlChars ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-black/5"
-                                )}
-                                title={showControlChars ? "Hide Control Characters" : "Show Control Characters (CR/LF)"}
-                            >
-                                <Pilcrow className="w-4 h-4" />
-                            </button>
-                            <button
-                                onClick={() => updateWordWrap(!wordWrap)}
-                                className={cn(
-                                    "p-1 rounded transition-colors",
-                                    wordWrap ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-black/5"
-                                )}
-                                title={wordWrap ? "Word Wrap On" : "Word Wrap Off"}
-                            >
-                                <WrapText className="w-4 h-4" />
-                            </button>
-                            <button
-                                onClick={() => {
-                                    updateAutoScroll(!autoScroll);
-                                    // Set temporary override to ignore scroll events
-                                    if (userManualOverrideRef.current) {
-                                        clearTimeout(userManualOverrideRef.current);
-                                    }
-                                    userManualOverrideRef.current = setTimeout(() => {
-                                        userManualOverrideRef.current = null;
-                                    }, 1000);
-                                }}
-                                className={cn(
-                                    "px-2 py-0.5 rounded text-[10px] font-medium border border-transparent transition-colors whitespace-nowrap",
-                                    autoScroll ? "bg-primary/10 text-primary border-primary/20" : "text-muted-foreground hover:bg-black/5"
-                                )}
-                            >
-                                Auto Scroll
-                            </button>
-                            <button
-                                onClick={() => window.dispatchEvent(new Event('toggle-sidebar'))}
-                                className="p-1 hover:bg-black/10 rounded"
-                                title="Toggle Sidebar"
-                            >
-                                <PanelRight className="w-4 h-4 text-muted-foreground" />
-                            </button>
-                        </div>
-                    </div>
-
-                    {/* ROW 2: Advanced Options (Replace) - Only when showReplace is true */}
-                    {showReplace && (
-                        <>
-                            {/* COL 1: Empty placeholder */}
-                            <div className="bg-muted/50 -mx-2 px-2" />
-
-                            {/* COL 2: REPLACE INPUT + CTX (same column as search, shared width) */}
-                            <div className="bg-muted/50 flex items-center gap-2">
-                                <div className="relative flex-1 min-w-0">
-                                    <Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground/50" />
-                                    <input
-                                        type="text"
-                                        disabled={viewMode === 'HEX' || searchMode !== 'filter'}
-                                        placeholder={searchMode !== 'filter' ? "Filter mode only" : "Replace with..."}
-                                        className="w-full h-7 pl-7 pr-2 text-xs rounded border border-input bg-background focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-50 disabled:cursor-not-allowed"
-                                        value={replaceText}
-                                        onChange={e => setReplaceText(e.target.value)}
-                                    />
-                                </div>
-                                <span className="shrink-0 text-xs font-medium text-muted-foreground whitespace-nowrap" title="Context lines">Ctx:</span>
-                                <input
-                                    type="number"
-                                    min="0"
-                                    max="50"
-                                    disabled={searchMode !== 'filter'}
-                                    className="shrink-0 w-10 h-7 px-1 text-xs text-center rounded border border-input bg-background focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-50 disabled:cursor-not-allowed"
-                                    value={contextLines || ''}
-                                    onChange={e => setContextLines(parseInt(e.target.value) || 0)}
-                                    title="Number of context lines"
-                                />
-                            </div>
-
-                            {/* COL 3-4: Empty placeholders with background */}
-                            <div className="bg-muted/50" />
-                            <div className="bg-muted/50 -mx-2 px-2" />
-                        </>
+                    {/* Match Count */}
+                    {filterText && (
+                        <span className={cn(
+                            "text-[10px] text-muted-foreground bg-black/5 px-2 py-1 rounded whitespace-nowrap text-center min-w-[3em] shrink-0",
+                        )}>
+                            {totalMatches} results
+                        </span>
                     )}
+
+                    {/* RIGHT CONTROLS */}
+                    <div className="flex items-center gap-1 shrink-0">
+                        <div className="h-4 w-[1px] bg-border mx-1" />
+                        <button
+                            onClick={() => updateShowControlChars(!showControlChars)}
+                            className={cn(
+                                "p-1 rounded transition-colors",
+                                showControlChars ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-black/5"
+                            )}
+                            title={showControlChars ? "Hide Control Characters" : "Show Control Characters (CR/LF)"}
+                        >
+                            <Pilcrow className="w-4 h-4" />
+                        </button>
+                        <button
+                            onClick={() => updateWordWrap(!wordWrap)}
+                            className={cn(
+                                "p-1 rounded transition-colors",
+                                wordWrap ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-black/5"
+                            )}
+                            title={wordWrap ? "Word Wrap On" : "Word Wrap Off"}
+                        >
+                            <WrapText className="w-4 h-4" />
+                        </button>
+                        <button
+                            onClick={() => {
+                                updateAutoScroll(!autoScroll);
+                                // Set temporary override to ignore scroll events
+                                if (userManualOverrideRef.current) {
+                                    clearTimeout(userManualOverrideRef.current);
+                                }
+                                userManualOverrideRef.current = setTimeout(() => {
+                                    userManualOverrideRef.current = null;
+                                }, 1000);
+                            }}
+                            className={cn(
+                                "px-1.5 py-0.5 rounded text-[9px] font-medium border border-transparent transition-colors flex flex-col items-center leading-tight",
+                                autoScroll ? "bg-primary/10 text-primary border-primary/20" : "text-muted-foreground hover:bg-black/5"
+                            )}
+                            title={autoScroll ? "Auto Scroll On" : "Auto Scroll Off"}
+                        >
+                            <span>Auto</span>
+                            <span>Scroll</span>
+                        </button>
+                        <button
+                            onClick={() => window.dispatchEvent(new Event('toggle-sidebar'))}
+                            className="p-1 hover:bg-black/10 rounded"
+                            title="Toggle Sidebar"
+                        >
+                            <PanelRight className="w-4 h-4 text-muted-foreground" />
+                        </button>
+                    </div>
                 </div>
             </div>
 
             {/* Virtualized List */}
             <div
                 ref={listContainerRef}
-                className="flex-1 min-h-0 bg-white border-t border-border"
+                className="flex-1 min-h-0 bg-white border-t border-border relative"
                 onClick={handleTerminalClick}
                 onMouseDown={handleTerminalMouseDown}
             >
+                {/* Search Overlay (Ctrl+F) */}
+                {searchOverlayOpen && (
+                    <SearchOverlay
+                        isOpen={searchOverlayOpen}
+                        onClose={() => {
+                            setSearchOverlayOpen(false);
+                            setActiveSearchMode('filter');
+                        }}
+                        searchText={searchText}
+                        onSearchChange={setSearchText}
+                        isRegex={isRegex}
+                        onRegexChange={setIsRegex}
+                        caseSensitive={caseSensitive}
+                        onCaseSensitiveChange={setCaseSensitive}
+                        enableCrossLine={enableCrossLine}
+                        onCrossLineChange={setEnableCrossLine}
+                        includeTypeInSearch={includeTypeInSearch}
+                        onIncludeTypeChange={updateIncludeTypeInSearch}
+                        isRegexValid={isRegexValid}
+                        totalMatches={totalMatches}
+                        currentMatchIndex={currentMatchIndex}
+                        onNext={goToNextMatch}
+                        onPrev={goToPrevMatch}
+                    />
+                )}
                 <AutoSizer
                     renderProp={({ height, width }) => {
                         if (height === undefined || width === undefined) {
