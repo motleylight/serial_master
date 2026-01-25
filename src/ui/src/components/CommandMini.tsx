@@ -79,12 +79,12 @@ const SortableMiniItem = ({
             disabled={disabled}
             className={cn(
                 "h-6 px-2.5 rounded-full text-xs font-medium transition-all flex items-center justify-center relative touch-none select-none", // select-none and touch-none for DnD
-                "border shadow-sm",
+                "border",
                 !disabled
                     ? (cmd.isScript
-                        ? "bg-white hover:bg-zinc-50 border-blue-200 text-foreground hover:shadow-md active:translate-y-0.5 active:shadow-sm"
-                        : "bg-white hover:bg-zinc-50 border-input text-foreground hover:border-accent-foreground/30 hover:shadow-md active:translate-y-0.5 active:shadow-sm")
-                    : "bg-muted/40 border-border/50 text-muted-foreground cursor-not-allowed",
+                        ? "bg-slate-50 hover:bg-slate-100 border-blue-200 hover:border-blue-300 text-slate-600 hover:text-slate-900 hover:shadow active:translate-y-0.5 active:shadow-sm"
+                        : "bg-slate-50 hover:bg-slate-100 border-slate-200 hover:border-slate-300 text-slate-600 hover:text-slate-900 hover:shadow active:translate-y-0.5 active:shadow-sm")
+                    : "bg-white border-zinc-200 text-zinc-500 cursor-not-allowed",
                 isHex && "font-mono"
             )}
             title={cmd.command}
@@ -255,7 +255,7 @@ export function CommandMini({
     if (commands.length === 0) {
         return (
             <div className="flex items-center gap-2 px-2 py-1">
-                <span className="text-xs text-muted-foreground bg-white/80 px-2 py-0.5 rounded shadow-sm">{t('components:CommandManager.noCommands')}</span>
+                <span className="text-xs text-muted-foreground bg-white/80 px-2 py-0.5 rounded shadow-sm">{t('components:CommandManager.noCommands') as string}</span>
                 {onClose && (
                     <button
                         onClick={onClose}
@@ -322,7 +322,7 @@ export function CommandMini({
                             key={cmd.id}
                             cmd={cmd}
                             onClick={() => executeCommand(cmd)}
-                            disabled={!connected && !cmd.isScript}
+                            disabled={!connected}
                             isHex={cmd.isHex}
                         />
                     ))}

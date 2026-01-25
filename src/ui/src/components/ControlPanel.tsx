@@ -519,7 +519,7 @@ export function ControlPanel({
                 <button
                     onClick={connected ? onDisconnect : onConnect}
                     className={cn(
-                        "h-7 min-w-[100px] justify-center px-3 rounded flex items-center gap-1.5 font-medium transition-colors text-white shadow-sm flex-shrink-0 ml-auto",
+                        "h-7 px-3 rounded flex items-center gap-2 font-medium transition-colors text-white shadow-sm flex-shrink-0 ml-auto tracking-widest",
                         connected ? "bg-red-500 hover:bg-red-600" : "bg-green-600 hover:bg-green-700"
                     )}
                 >
@@ -578,9 +578,9 @@ export function ControlPanel({
                     <button
                         onClick={handleSend}
                         disabled={!connected || !input}
-                        className="h-7 min-w-[100px] justify-center px-4 bg-primary text-primary-foreground rounded shadow hover:bg-primary/90 disabled:opacity-50 flex items-center gap-1.5 font-medium transition-colors text-xs flex-shrink-0"
+                        className="h-7 px-3 bg-primary text-primary-foreground rounded shadow hover:bg-primary/90 disabled:opacity-50 flex items-center gap-2 font-medium transition-colors text-xs flex-shrink-0 tracking-widest"
                     >
-                        <Send className="w-3 h-3" /> {t('components:ControlPanel.sendButton') as string}
+                        <Send className="w-3.5 h-3.5" /> {t('components:ControlPanel.sendButton') as string}
                     </button>
                 </div>
             </div>
