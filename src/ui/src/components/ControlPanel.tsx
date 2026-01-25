@@ -453,9 +453,9 @@ export function ControlPanel({
                             <button
                                 onClick={onOpenScripting}
                                 className="h-7 px-3 rounded flex items-center gap-1.5 text-xs font-medium transition-colors border shadow-sm bg-white hover:bg-gray-50 text-gray-700 border-gray-300"
-                                title="Scripting Configuration"
+                                title="Hook Configuration"
                             >
-                                <span>Script</span>
+                                <span>Hook</span>
                             </button>
                         ) : (
                             <div className="flex items-center h-7 rounded border border-blue-200 bg-blue-50/50 shadow-sm overflow-hidden">
@@ -463,9 +463,9 @@ export function ControlPanel({
                                 <button
                                     onClick={onOpenScripting}
                                     className="h-full px-2 text-xs font-semibold text-blue-700 hover:bg-blue-100/50 transition-colors flex items-center"
-                                    title="Scripting Configuration"
+                                    title="Hook Configuration"
                                 >
-                                    Script
+                                    Hook
                                 </button>
 
                                 {/* Divider */}
