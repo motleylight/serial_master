@@ -671,6 +671,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
     }, [goToNextMatch, goToPrevMatch, searchOverlayOpen]);
 
     useEffect(() => {
+        // Scroll when logs update
         if (autoScroll && listRef.current && displayLogs.length > 0) {
             isProgrammaticScrollRef.current = true;
             listRef.current.scrollToRow({
@@ -686,6 +687,28 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
             });
         }
     }, [displayLogs.length, autoScroll]);
+
+    // Handle Container Resize (e.g. Mini Window Toggle)
+    useEffect(() => {
+        const container = listContainerRef.current;
+        if (!container) return;
+
+        const observer = new ResizeObserver(() => {
+            if (autoScroll && listRef.current && displayLogs.length > 0) {
+                // Ensure we scroll to bottom when size changes
+                requestAnimationFrame(() => {
+                    listRef.current?.scrollToRow({
+                        index: displayLogs.length - 1,
+                        align: 'end',
+                        behavior: 'auto'
+                    });
+                });
+            }
+        });
+
+        observer.observe(container);
+        return () => observer.disconnect();
+    }, [autoScroll, displayLogs.length]);
 
     const handleRowsRendered = useCallback((
         _visibleRows: { startIndex: number; stopIndex: number },
@@ -801,6 +824,8 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
             console.error('Failed to load log:', err);
         }
     };
+
+
 
     const rowProps = useMemo<LogRowProps>(() => ({
         logs: displayLogs,

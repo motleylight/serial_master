@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { readTextFileWithEncoding } from '../utils/fileUtils';
 import { writeTextFile, exists, mkdir } from '@tauri-apps/plugin-fs';
 import { BaseDirectory } from '@tauri-apps/api/path';
@@ -15,14 +15,28 @@ interface LegacyStoredCommand {
 
 export function useCommandFile(filePath: string) {
     const [content, setContent] = useState('');
-    const [loaded, setLoaded] = useState(false);
+    const [loadedPath, setLoadedPath] = useState<string | null>(null);
     const [parsedCommands, setParsedCommands] = useState<SavedCommand[]>([]);
+
+    // Ref to track latest content for flush-saving
+    const contentRef = useRef(content);
+    const loadedPathRef = useRef<string | null>(null);
+    contentRef.current = content;
 
     // 1. Load & Migration Logic
     useEffect(() => {
         const loadCommands = async () => {
-            if (!filePath) return;
-            setLoaded(false);
+            if (!filePath) {
+                setContent('');
+                setParsedCommands([]);
+                setLoadedPath(null);
+                loadedPathRef.current = null;
+                return;
+            }
+            // Do not reset content here to avoid flickering, but reset loadedPath to block saves
+            setLoadedPath(null);
+            loadedPathRef.current = null;
+
             try {
                 let fileContent = '';
                 try {
@@ -30,23 +44,22 @@ export function useCommandFile(filePath: string) {
                 } catch (e) {
                     // Fallback for default files
                     if (filePath === 'commands.md' || filePath === 'commands.txt' || (!filePath.includes('/') && !filePath.includes('\\'))) {
-                        if (await exists(filePath, { baseDir: BaseDirectory.AppConfig })) {
-                            fileContent = await readTextFileWithEncoding(filePath, { baseDir: BaseDirectory.AppConfig });
+                        if (await exists(filePath, { baseDir: BaseDirectory.Resource })) {
+                            fileContent = await readTextFileWithEncoding(filePath, { baseDir: BaseDirectory.Resource });
                         } else {
                             // Valid default file path but missing -> Create it
                             try {
-                                await writeTextFile(filePath, '', { baseDir: BaseDirectory.AppConfig });
+                                const defaultContent = `# 发送ASCII\nHELLO\n\n# 发送HEX\n*01 02 03 04*\n\n# 发送全部指令\n\`\`\`js\nfor(let i = 0; i < cmd.length - 1; i++) {\n    log(cmd[i] + "\\r\\n");\n    send(cmd[i] + "\\r\\n"); \n    delay(500); \n}\n\`\`\``;
+                                await writeTextFile(filePath, defaultContent, { baseDir: BaseDirectory.Resource });
+                                fileContent = defaultContent;
                             } catch (e) {
                                 console.warn('Failed to auto-create default command file:', e);
+                                fileContent = '';
                             }
-                            setContent('');
-                            setLoaded(true);
-                            return;
                         }
                     } else {
                         // console.error('Failed to read commands file:', e);
-                        setLoaded(true);
-                        return;
+                        fileContent = '';
                     }
                 }
 
@@ -76,14 +89,38 @@ export function useCommandFile(filePath: string) {
                     setContent(fileContent);
                 }
 
+                setLoadedPath(filePath);
+                loadedPathRef.current = filePath;
+
             } catch (err) {
                 console.error('Failed to load commands:', err);
                 setContent('');
-            } finally {
-                setLoaded(true);
             }
         };
         loadCommands();
+
+        return () => {
+            // Flush-Save: When switching AWAY from this filePath, save the current content immediately.
+            // Only save if the file was successfully loaded (matched loadedPathRef) to avoid saving empty/wrong data on rapid switching.
+            if (loadedPathRef.current === filePath && filePath) {
+                const textToSave = contentRef.current;
+                // Fire and forget save
+                (async () => {
+                    try {
+                        if (filePath === 'commands.md' || filePath === 'commands.txt' || (!filePath.includes('/') && !filePath.includes('\\'))) {
+                            try {
+                                await mkdir('', { baseDir: BaseDirectory.Resource, recursive: true });
+                            } catch (e) { /* ignore */ }
+                            await writeTextFile(filePath, textToSave, { baseDir: BaseDirectory.Resource });
+                        } else {
+                            await writeTextFile(filePath, textToSave);
+                        }
+                    } catch (e) {
+                        console.error('Failed to flush-save commands:', e);
+                    }
+                })();
+            }
+        };
     }, [filePath]);
 
     // 2. Parse Content for usage
@@ -95,17 +132,19 @@ export function useCommandFile(filePath: string) {
     // 3. Auto-Save Logic
     const debouncedContent = useDebounce(content, 1000);
     useEffect(() => {
-        if (!loaded || !filePath) return;
+        // CRITICAL FIX: Only save if the currently loaded file path matches the requested file path.
+        // This prevents overwriting a new file with old content during a switch.
+        if (loadedPath !== filePath || !filePath) return;
 
         const saveFile = async () => {
             try {
                 if (filePath === 'commands.md' || filePath === 'commands.txt' || (!filePath.includes('/') && !filePath.includes('\\'))) {
                     // Try to Create Dir blindly
                     try {
-                        await mkdir('', { baseDir: BaseDirectory.AppConfig, recursive: true });
+                        await mkdir('', { baseDir: BaseDirectory.Resource, recursive: true });
                     } catch (e) { /* ignore */ }
 
-                    await writeTextFile(filePath, debouncedContent, { baseDir: BaseDirectory.AppConfig });
+                    await writeTextFile(filePath, debouncedContent, { baseDir: BaseDirectory.Resource });
                 } else {
                     await writeTextFile(filePath, debouncedContent);
                 }
@@ -114,12 +153,12 @@ export function useCommandFile(filePath: string) {
             }
         };
         saveFile();
-    }, [debouncedContent, loaded, filePath]);
+    }, [debouncedContent, loadedPath, filePath]);
 
     return {
         content,
         setContent,
         parsedCommands,
-        loaded
+        loaded: loadedPath === filePath
     };
 }

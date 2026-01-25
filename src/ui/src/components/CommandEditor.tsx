@@ -563,14 +563,19 @@ export function CommandEditor({ content, setContent, onSend, onLog, connected, w
                                 <div className="space-y-4">
                                     {/* Example 1 */}
                                     <div>
-                                        <div className="font-medium text-xs mb-1">1. Loop with Delay</div>
+                                        <div className="font-medium text-xs mb-1">1. Send & Wait (AT Command)</div>
                                         <pre className="bg-muted p-2 rounded text-xs overflow-x-auto">
                                             {`\`\`\`js
-log("Starting Loop...");
-for(let i = 1; i <= 5; i++) {
-    log("Count: " + i);
-    send([0xAA, i]); 
-    delay(500); // 500ms delay
+log("Sending Query...");
+send("AT+VERSION\\r\\n");
+
+// Wait for string response (1s timeout)
+const resp = recv(1000); 
+
+if (resp) {
+    log("Reply: " + resp);
+} else {
+    log("Timeout - No Reply");
 }
 \`\`\``}
                                         </pre>
@@ -578,36 +583,37 @@ for(let i = 1; i <= 5; i++) {
 
                                     {/* Example 2 */}
                                     <div>
-                                        <div className="font-medium text-xs mb-1">2. Simple Send & Receive</div>
+                                        <div className="font-medium text-xs mb-1">2. Loop Commands</div>
                                         <pre className="bg-muted p-2 rounded text-xs overflow-x-auto">
                                             {`\`\`\`js
-log("Sending Query...");
-send("AT+VERSION\\r\\n");
+// Send all defined commands in file
+log("Broadcasting " + (cmd.length - 1) + " commands...");
 
-const resp = recv(2000); // Wait up to 2s
-if (resp) {
-    const text = new TextDecoder().decode(resp);
-    log("Reply: " + text);
-} else {
-    log("Timeout!");
+for(let i = 0; i < cmd.length - 1; i++) {
+    send(cmd[i] + "\\r\\n"); 
+    delay(200); // 200ms interval
 }
+log("Broadcast Complete");
 \`\`\``}
                                         </pre>
                                     </div>
 
                                     {/* Example 3 */}
                                     <div>
-                                        <div className="font-medium text-xs mb-1">3. Handshake (Wait for Data then Reply)</div>
+                                        <div className="font-medium text-xs mb-1">3. Hex Handshake</div>
                                         <pre className="bg-muted p-2 rounded text-xs overflow-x-auto">
                                             {`\`\`\`js
-log("Waiting for Hex AA 55...");
-const packet = recv(5000); // Wait 5s
+// Send 0x55 0xAA
+send([0x55, 0xAA]); 
 
-if (packet && packet.length >= 2 && packet[0] === 0xAA && packet[1] === 0x55) {
-    log("Valid Handshake! Sending ACK.");
-    send("OK");
+// Wait for 0xAA 0x55 response (Uint8Array)
+const data = recv_hex(2000); 
+
+if (data && data.length >= 2 && data[0] === 0xAA) {
+    log("Handshake OK!");
+    send([0x06]); // ACK
 } else {
-    log("Invalid or No Data");
+    log("Invalid Handshake");
 }
 \`\`\``}
                                         </pre>

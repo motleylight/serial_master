@@ -4,6 +4,7 @@ import { save, open } from '@tauri-apps/plugin-dialog';
 import { writeTextFile } from '@tauri-apps/plugin-fs';
 import { CommandEditor } from './CommandEditor';
 import { CommandGrid } from './CommandGrid';
+import { convertToRelativeIfPossible } from '../utils/pathUtils';
 
 interface CommandManagerProps {
     onSend: (data: Uint8Array | number[]) => void;
@@ -63,11 +64,11 @@ export function CommandManager({ onSend, onLog, connected, filePath, onFilePathC
 
             if (path) {
                 await writeTextFile(path, '');
+                const relPath = await convertToRelativeIfPossible(path);
                 if (onFileAdded) {
-                    onFileAdded(path);
-                    onFilePathChange(path);
+                    onFileAdded(relPath);
                 } else {
-                    onFilePathChange(path);
+                    onFilePathChange(relPath);
                 }
             }
         } catch (err) {
@@ -85,11 +86,11 @@ export function CommandManager({ onSend, onLog, connected, filePath, onFilePathC
                 }]
             });
             if (selected && typeof selected === 'string') {
+                const relPath = await convertToRelativeIfPossible(selected);
                 if (onFileAdded) {
-                    onFileAdded(selected);
-                    onFilePathChange(selected);
+                    onFileAdded(relPath);
                 } else {
-                    onFilePathChange(selected);
+                    onFilePathChange(relPath);
                 }
             }
         } catch (err) {
@@ -113,10 +114,11 @@ export function CommandManager({ onSend, onLog, connected, filePath, onFilePathC
             if (!path) return;
 
             await writeTextFile(path, content);
+            const relPath = await convertToRelativeIfPossible(path);
             if (onFileAdded) {
-                onFileAdded(path);
+                onFileAdded(relPath);
             } else {
-                onFilePathChange(path);
+                onFilePathChange(relPath);
             }
         } catch (err) {
             console.error('Failed to save as:', err);
