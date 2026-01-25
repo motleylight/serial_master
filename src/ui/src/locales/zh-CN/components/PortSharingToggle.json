@@ -1,0 +1,10 @@
+{
+  "componentsMissingTitle": "组件缺失，点击管理",
+  "sharedPortSetup": "共享端口设置",
+  "sharePortTitle": "共享端口",
+  "sharePortLabel": "共享端口",
+  "sharingActiveTitle": "共享已激活 - 点击管理",
+  "sharingLabel": "共享中",
+  "noPorts": "无端口",
+  "stopSharingTitle": "停止共享"
+}

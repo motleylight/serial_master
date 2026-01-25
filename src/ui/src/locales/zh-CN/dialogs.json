@@ -1,0 +1,306 @@
+{
+  "connection": {
+    "title": "新建连接",
+    "description": "配置新的串口连接"
+  },
+  "portSharing": {
+    "title": "端口共享",
+    "description": "配置端口共享设置"
+  },
+  "scripting": {
+    "title": "脚本配置",
+    "description": "配置脚本选项"
+  },
+  "settings": {
+    "title": "设置",
+    "description": "配置应用程序设置"
+  },
+  "confirmDelete": {
+    "title": "确认删除",
+    "message": "确定要删除此项吗？"
+  },
+  "confirmReset": {
+    "title": "确认重置",
+    "message": "确定要将所有设置重置为默认值吗？"
+  },
+  "confirmClose": {
+    "title": "确认关闭",
+    "message": "确定要关闭吗？未保存的更改将会丢失。"
+  },
+  "fileOpen": {
+    "title": "打开文件",
+    "description": "选择要打开的文件"
+  },
+  "fileSave": {
+    "title": "保存文件",
+    "description": "保存文件到指定位置"
+  },
+  "fileSaveAs": {
+    "title": "另存为",
+    "description": "使用新名称保存文件"
+  },
+  "folderSelect": {
+    "title": "选择文件夹",
+    "description": "选择一个文件夹"
+  },
+  "colorPicker": {
+    "title": "选择颜色",
+    "description": "选择颜色"
+  },
+  "fontPicker": {
+    "title": "选择字体",
+    "description": "选择字体"
+  },
+  "languageSelect": {
+    "title": "选择语言",
+    "description": "选择应用程序语言"
+  },
+  "themeSelect": {
+    "title": "选择主题",
+    "description": "选择应用程序主题"
+  },
+  "about": {
+    "title": "关于",
+    "description": "应用程序信息"
+  },
+  "help": {
+    "title": "帮助",
+    "description": "应用程序帮助和文档"
+  },
+  "license": {
+    "title": "许可证",
+    "description": "许可证信息"
+  },
+  "update": {
+    "title": "有可用更新",
+    "description": "有新版本可用"
+  },
+  "error": {
+    "title": "错误",
+    "description": "发生错误"
+  },
+  "warning": {
+    "title": "警告",
+    "description": "警告信息"
+  },
+  "info": {
+    "title": "信息",
+    "description": "信息消息"
+  },
+  "success": {
+    "title": "成功",
+    "description": "操作成功完成"
+  },
+  "progress": {
+    "title": "进度",
+    "description": "操作正在进行中"
+  },
+  "loading": {
+    "title": "加载中",
+    "description": "正在加载，请稍候"
+  },
+  "saving": {
+    "title": "保存中",
+    "description": "正在保存，请稍候"
+  },
+  "processing": {
+    "title": "处理中",
+    "description": "正在处理，请稍候"
+  },
+  "connecting": {
+    "title": "连接中",
+    "description": "正在连接到串口"
+  },
+  "disconnecting": {
+    "title": "断开中",
+    "description": "正在断开串口连接"
+  },
+  "sending": {
+    "title": "发送中",
+    "description": "正在向串口发送数据"
+  },
+  "receiving": {
+    "title": "接收中",
+    "description": "正在从串口接收数据"
+  },
+  "scanning": {
+    "title": "扫描中",
+    "description": "正在扫描串口"
+  },
+  "detecting": {
+    "title": "检测中",
+    "description": "正在检测硬件"
+  },
+  "calibrating": {
+    "title": "校准中",
+    "description": "正在校准设备"
+  },
+  "testing": {
+    "title": "测试中",
+    "description": "正在运行测试"
+  },
+  "debugging": {
+    "title": "调试中",
+    "description": "正在调试"
+  },
+  "profiling": {
+    "title": "性能分析中",
+    "description": "正在分析性能"
+  },
+  "benchmarking": {
+    "title": "基准测试中",
+    "description": "正在运行基准测试"
+  },
+  "analyzing": {
+    "title": "分析中",
+    "description": "正在进行分析"
+  },
+  "synthesizing": {
+    "title": "合成中",
+    "description": "正在进行合成"
+  },
+  "simulating": {
+    "title": "模拟中",
+    "description": "正在进行模拟"
+  },
+  "modeling": {
+    "title": "建模中",
+    "description": "正在进行建模"
+  },
+  "rendering": {
+    "title": "渲染中",
+    "description": "正在进行渲染"
+  },
+  "compiling": {
+    "title": "编译中",
+    "description": "正在进行编译"
+  },
+  "linking": {
+    "title": "链接中",
+    "description": "正在进行链接"
+  },
+  "building": {
+    "title": "构建中",
+    "description": "正在进行构建"
+  },
+  "deploying": {
+    "title": "部署中",
+    "description": "正在进行部署"
+  },
+  "installing": {
+    "title": "安装中",
+    "description": "正在进行安装"
+  },
+  "uninstalling": {
+    "title": "卸载中",
+    "description": "正在进行卸载"
+  },
+  "updating": {
+    "title": "更新中",
+    "description": "正在进行更新"
+  },
+  "upgrading": {
+    "title": "升级中",
+    "description": "正在进行升级"
+  },
+  "downgrading": {
+    "title": "降级中",
+    "description": "正在进行降级"
+  },
+  "migrating": {
+    "title": "迁移中",
+    "description": "正在进行迁移"
+  },
+  "converting": {
+    "title": "转换中",
+    "description": "正在进行转换"
+  },
+  "translating": {
+    "title": "翻译中",
+    "description": "正在进行翻译"
+  },
+  "localizing": {
+    "title": "本地化中",
+    "description": "正在进行本地化"
+  },
+  "internationalizing": {
+    "title": "国际化中",
+    "description": "正在进行国际化"
+  },
+  "customizing": {
+    "title": "定制中",
+    "description": "正在进行定制"
+  },
+  "personalizing": {
+    "title": "个性化中",
+    "description": "正在进行个性化"
+  },
+  "optimizing": {
+    "title": "优化中",
+    "description": "正在进行优化"
+  },
+  "tuning": {
+    "title": "调优中",
+    "description": "正在进行调优"
+  },
+  "configuring": {
+    "title": "配置中",
+    "description": "正在进行配置"
+  },
+  "calibrating": {
+    "title": "校准中",
+    "description": "正在进行校准"
+  },
+  "testing": {
+    "title": "测试中",
+    "description": "正在进行测试"
+  },
+  "validating": {
+    "title": "验证中",
+    "description": "正在进行验证"
+  },
+  "verifying": {
+    "title": "校验中",
+    "description": "正在进行校验"
+  },
+  "certifying": {
+    "title": "认证中",
+    "description": "正在进行认证"
+  },
+  "accrediting": {
+    "title": "认可中",
+    "description": "正在进行认可"
+  },
+  "licensing": {
+    "title": "许可中",
+    "description": "正在进行许可"
+  },
+  "registering": {
+    "title": "注册中",
+    "description": "正在进行注册"
+  },
+  "subscribing": {
+    "title": "订阅中",
+    "description": "正在进行订阅"
+  },
+  "publishing": {
+    "title": "发布中",
+    "description": "正在进行发布"
+  },
+  "sharing": {
+    "title": "共享中",
+    "description": "正在进行共享"
+  },
+  "synchronizing": {
+    "title": "同步中",
+    "description": "正在进行同步"
+  },
+  "backingUp": {
+    "title": "备份中",
+    "description": "正在进行备份"
+  },
+  "restoring": {
+    "title": "恢复中",
+    "description": "正在进行恢复"
+  }
+}

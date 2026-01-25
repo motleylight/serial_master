@@ -1,6 +1,7 @@
 import { LayoutGrid, Maximize, Columns, Plus } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { PortState, LayoutMode } from '../store/serialStore';
+import { useI18n } from '../i18n/hooks';
 
 interface PortSidebarProps {
     ports: Record<string, PortState>;
@@ -19,6 +20,7 @@ export function PortSidebar({
     onChangeLayout,
     onAddPort
 }: PortSidebarProps) {
+    const { t } = useI18n();
     const portList = Object.values(ports);
 
     return (
@@ -31,7 +33,7 @@ export function PortSidebar({
                         "p-2 rounded hover:bg-accent hover:text-accent-foreground transition-colors flex justify-center",
                         layoutMode === 'focus' && "bg-accent text-accent-foreground"
                     )}
-                    title="Focus View"
+                    title={t('components:PortSidebar.focusView')}
                 >
                     <Maximize className="w-5 h-5" />
                 </button>
@@ -41,7 +43,7 @@ export function PortSidebar({
                         "p-2 rounded hover:bg-accent hover:text-accent-foreground transition-colors flex justify-center",
                         layoutMode === 'split' && "bg-accent text-accent-foreground"
                     )}
-                    title="Split View"
+                    title={t('components:PortSidebar.splitView')}
                 >
                     <Columns className="w-5 h-5" />
                 </button>
@@ -51,7 +53,7 @@ export function PortSidebar({
                         "p-2 rounded hover:bg-accent hover:text-accent-foreground transition-colors flex justify-center",
                         layoutMode === 'dashboard' && "bg-accent text-accent-foreground"
                     )}
-                    title="Dashboard View"
+                    title={t('components:PortSidebar.dashboardView')}
                 >
                     <LayoutGrid className="w-5 h-5" />
                 </button>
@@ -88,7 +90,7 @@ export function PortSidebar({
             <button
                 onClick={onAddPort}
                 className="p-2 rounded hover:bg-accent hover:text-accent-foreground transition-colors text-muted-foreground"
-                title="Add Port"
+                title={t('components:PortSidebar.addPort')}
             >
                 <Plus className="w-5 h-5" />
             </button>

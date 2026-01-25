@@ -1,0 +1,20 @@
+{
+  "status": {
+    "selectPortBelow": "请在下方选择端口",
+    "openingPort": "正在打开 {{portId}}..."
+  },
+  "tooltips": {
+    "showShortcuts": "显示快捷方式",
+    "hideShortcuts": "隐藏快捷方式",
+    "refreshPorts": "刷新端口"
+  },
+  "selectOptions": {
+    "dashDash": "--"
+  },
+  "buttons": {
+    "add": "添加"
+  },
+  "errors": {
+    "failedToGetPorts": "获取端口失败："
+  }
+}

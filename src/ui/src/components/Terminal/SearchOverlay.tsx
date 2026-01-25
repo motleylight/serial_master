@@ -2,6 +2,7 @@ import { useRef, useEffect, useCallback } from 'react';
 import { cn } from '../../lib/utils';
 import { Search, X, ChevronUp, ChevronDown } from 'lucide-react';
 import { ViewMode } from './LogEntry';
+import { useI18n } from '../../i18n/hooks';
 
 interface SearchOverlayProps {
     isOpen: boolean;
@@ -44,6 +45,7 @@ export const SearchOverlay = ({
     onPrev,
     viewMode
 }: SearchOverlayProps) => {
+    const { t } = useI18n();
     const inputRef = useRef<HTMLInputElement>(null);
 
     // Auto-focus input when opened
@@ -96,7 +98,7 @@ export const SearchOverlay = ({
                 <input
                     ref={inputRef}
                     type="text"
-                    placeholder={includeTypeInSearch ? "Search (RX/TX...)..." : "Search..."}
+                    placeholder={includeTypeInSearch ? t('components:TerminalContainer.searchOverlay.placeholderRxTx') as string : t('components:TerminalContainer.searchOverlay.placeholder') as string}
                     className={cn(
                         "w-48 h-7 pl-7 text-xs rounded border bg-background focus:outline-none focus:ring-1 focus:ring-ring",
                         paddingRight,
@@ -114,7 +116,7 @@ export const SearchOverlay = ({
                             "w-6 h-6 flex items-center justify-center rounded text-xs font-mono font-bold transition-colors",
                             isRegex ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
                         )}
-                        title={isRegex ? "Regex mode" : "Plain text mode"}
+                        title={isRegex ? t('components:TerminalContainer.tooltips.regexMode') as string : t('components:TerminalContainer.tooltips.plainTextMode') as string}
                     >
                         .*
                     </button>
@@ -126,7 +128,7 @@ export const SearchOverlay = ({
                                     "w-6 h-6 flex items-center justify-center rounded text-xs font-bold transition-colors",
                                     caseSensitive ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
                                 )}
-                                title={caseSensitive ? "Case sensitive" : "Case insensitive"}
+                                title={caseSensitive ? t('components:TerminalContainer.tooltips.caseSensitive') as string : t('components:TerminalContainer.tooltips.caseInsensitive') as string}
                             >
                                 Aa
                             </button>
@@ -136,7 +138,7 @@ export const SearchOverlay = ({
                                     "w-6 h-6 flex items-center justify-center rounded transition-colors",
                                     enableCrossLine ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
                                 )}
-                                title={enableCrossLine ? "Cross-line allowed" : "Enable cross-line"}
+                                title={enableCrossLine ? t('components:TerminalContainer.tooltips.crossLineAllowed') as string : t('components:TerminalContainer.tooltips.enableCrossLine') as string}
                             >
                                 <span className="font-mono text-xs font-bold">\n</span>
                             </button>
@@ -148,7 +150,7 @@ export const SearchOverlay = ({
                             "w-6 h-6 flex items-center justify-center rounded text-[10px] font-bold transition-colors",
                             includeTypeInSearch ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
                         )}
-                        title={includeTypeInSearch ? "Search includes type (RX/TX/SYS/ERR)" : "Search content only"}
+                        title={includeTypeInSearch ? t('components:TerminalContainer.tooltips.searchIncludesType') as string : t('components:TerminalContainer.tooltips.searchContentOnly') as string}
                     >
                         @
                     </button>
@@ -159,7 +161,7 @@ export const SearchOverlay = ({
             <span className={cn(
                 "text-[10px] text-muted-foreground bg-black/5 px-2 py-1 rounded whitespace-nowrap text-center min-w-[3em]",
             )}>
-                {totalMatches > 0 ? `${currentMatchIndex + 1}/${totalMatches}` : 'No results'}
+                {totalMatches > 0 ? `${currentMatchIndex + 1}/${totalMatches}` : t('components:TerminalContainer.searchOverlay.noResults') as string}
             </span>
 
             {/* Navigation Buttons */}
@@ -168,7 +170,7 @@ export const SearchOverlay = ({
                     onClick={onPrev}
                     disabled={totalMatches === 0}
                     className="p-1 hover:bg-black/10 rounded disabled:opacity-30"
-                    title="Previous Match (Shift+Enter)"
+                    title={t('components:TerminalContainer.searchOverlay.prevMatch') as string}
                 >
                     <ChevronUp className="w-4 h-4 text-muted-foreground" />
                 </button>
@@ -176,7 +178,7 @@ export const SearchOverlay = ({
                     onClick={onNext}
                     disabled={totalMatches === 0}
                     className="p-1 hover:bg-black/10 rounded disabled:opacity-30"
-                    title="Next Match (Enter)"
+                    title={t('components:TerminalContainer.searchOverlay.nextMatch') as string}
                 >
                     <ChevronDown className="w-4 h-4 text-muted-foreground" />
                 </button>
@@ -186,7 +188,7 @@ export const SearchOverlay = ({
             <button
                 onClick={onClose}
                 className="p-1 hover:bg-black/10 rounded"
-                title="Close (Escape)"
+                title={t('components:TerminalContainer.searchOverlay.close') as string}
             >
                 <X className="w-4 h-4 text-muted-foreground" />
             </button>

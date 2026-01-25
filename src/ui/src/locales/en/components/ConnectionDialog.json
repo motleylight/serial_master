@@ -1,0 +1,14 @@
+{
+  "title": "New Connection",
+  "port": "Port",
+  "baudRate": "Baud Rate",
+  "dataBits": "Data Bits",
+  "stopBits": "Stop Bits",
+  "parity": "Parity",
+  "flowControl": "Flow Control",
+  "timeout": "Timeout",
+  "connect": "Connect",
+  "cancel": "Cancel",
+  "autoConnect": "Auto Connect",
+  "rememberSettings": "Remember Settings"
+}

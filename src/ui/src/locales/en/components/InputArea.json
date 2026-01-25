@@ -1,0 +1,11 @@
+{
+  "lineEndLabel": "Line End:",
+  "optionNone": "None",
+  "optionLF": "\\n (LF)",
+  "optionCR": "\\r (CR)",
+  "optionCRLF": "\\r\\n (CRLF)",
+  "placeholderHex": "Enter Hex (e.g. AA BB CC)",
+  "placeholderText": "Enter text to send...",
+  "sendButton": "Send",
+  "invalidHexError": "Invalid Hex String"
+}

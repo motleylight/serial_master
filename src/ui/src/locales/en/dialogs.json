@@ -1,0 +1,306 @@
+{
+  "connection": {
+    "title": "New Connection",
+    "description": "Configure a new serial port connection"
+  },
+  "portSharing": {
+    "title": "Port Sharing",
+    "description": "Configure port sharing settings"
+  },
+  "scripting": {
+    "title": "Scripting",
+    "description": "Configure scripting options"
+  },
+  "settings": {
+    "title": "Settings",
+    "description": "Configure application settings"
+  },
+  "confirmDelete": {
+    "title": "Confirm Delete",
+    "message": "Are you sure you want to delete this item?"
+  },
+  "confirmReset": {
+    "title": "Confirm Reset",
+    "message": "Are you sure you want to reset all settings to defaults?"
+  },
+  "confirmClose": {
+    "title": "Confirm Close",
+    "message": "Are you sure you want to close? Unsaved changes will be lost."
+  },
+  "fileOpen": {
+    "title": "Open File",
+    "description": "Select a file to open"
+  },
+  "fileSave": {
+    "title": "Save File",
+    "description": "Save file to location"
+  },
+  "fileSaveAs": {
+    "title": "Save As",
+    "description": "Save file with a new name"
+  },
+  "folderSelect": {
+    "title": "Select Folder",
+    "description": "Select a folder"
+  },
+  "colorPicker": {
+    "title": "Select Color",
+    "description": "Choose a color"
+  },
+  "fontPicker": {
+    "title": "Select Font",
+    "description": "Choose a font"
+  },
+  "languageSelect": {
+    "title": "Select Language",
+    "description": "Choose application language"
+  },
+  "themeSelect": {
+    "title": "Select Theme",
+    "description": "Choose application theme"
+  },
+  "about": {
+    "title": "About",
+    "description": "Application information"
+  },
+  "help": {
+    "title": "Help",
+    "description": "Application help and documentation"
+  },
+  "license": {
+    "title": "License",
+    "description": "License information"
+  },
+  "update": {
+    "title": "Update Available",
+    "description": "A new version is available"
+  },
+  "error": {
+    "title": "Error",
+    "description": "An error occurred"
+  },
+  "warning": {
+    "title": "Warning",
+    "description": "Warning message"
+  },
+  "info": {
+    "title": "Information",
+    "description": "Information message"
+  },
+  "success": {
+    "title": "Success",
+    "description": "Operation completed successfully"
+  },
+  "progress": {
+    "title": "Progress",
+    "description": "Operation in progress"
+  },
+  "loading": {
+    "title": "Loading",
+    "description": "Please wait while loading"
+  },
+  "saving": {
+    "title": "Saving",
+    "description": "Please wait while saving"
+  },
+  "processing": {
+    "title": "Processing",
+    "description": "Please wait while processing"
+  },
+  "connecting": {
+    "title": "Connecting",
+    "description": "Connecting to serial port"
+  },
+  "disconnecting": {
+    "title": "Disconnecting",
+    "description": "Disconnecting from serial port"
+  },
+  "sending": {
+    "title": "Sending",
+    "description": "Sending data to serial port"
+  },
+  "receiving": {
+    "title": "Receiving",
+    "description": "Receiving data from serial port"
+  },
+  "scanning": {
+    "title": "Scanning",
+    "description": "Scanning for serial ports"
+  },
+  "detecting": {
+    "title": "Detecting",
+    "description": "Detecting hardware"
+  },
+  "calibrating": {
+    "title": "Calibrating",
+    "description": "Calibrating device"
+  },
+  "testing": {
+    "title": "Testing",
+    "description": "Running tests"
+  },
+  "debugging": {
+    "title": "Debugging",
+    "description": "Debugging in progress"
+  },
+  "profiling": {
+    "title": "Profiling",
+    "description": "Profiling in progress"
+  },
+  "benchmarking": {
+    "title": "Benchmarking",
+    "description": "Benchmarking in progress"
+  },
+  "analyzing": {
+    "title": "Analyzing",
+    "description": "Analysis in progress"
+  },
+  "synthesizing": {
+    "title": "Synthesizing",
+    "description": "Synthesis in progress"
+  },
+  "simulating": {
+    "title": "Simulating",
+    "description": "Simulation in progress"
+  },
+  "modeling": {
+    "title": "Modeling",
+    "description": "Modeling in progress"
+  },
+  "rendering": {
+    "title": "Rendering",
+    "description": "Rendering in progress"
+  },
+  "compiling": {
+    "title": "Compiling",
+    "description": "Compilation in progress"
+  },
+  "linking": {
+    "title": "Linking",
+    "description": "Linking in progress"
+  },
+  "building": {
+    "title": "Building",
+    "description": "Building in progress"
+  },
+  "deploying": {
+    "title": "Deploying",
+    "description": "Deployment in progress"
+  },
+  "installing": {
+    "title": "Installing",
+    "description": "Installation in progress"
+  },
+  "uninstalling": {
+    "title": "Uninstalling",
+    "description": "Uninstallation in progress"
+  },
+  "updating": {
+    "title": "Updating",
+    "description": "Update in progress"
+  },
+  "upgrading": {
+    "title": "Upgrading",
+    "description": "Upgrade in progress"
+  },
+  "downgrading": {
+    "title": "Downgrading",
+    "description": "Downgrade in progress"
+  },
+  "migrating": {
+    "title": "Migrating",
+    "description": "Migration in progress"
+  },
+  "converting": {
+    "title": "Converting",
+    "description": "Conversion in progress"
+  },
+  "translating": {
+    "title": "Translating",
+    "description": "Translation in progress"
+  },
+  "localizing": {
+    "title": "Localizing",
+    "description": "Localization in progress"
+  },
+  "internationalizing": {
+    "title": "Internationalizing",
+    "description": "Internationalization in progress"
+  },
+  "customizing": {
+    "title": "Customizing",
+    "description": "Customization in progress"
+  },
+  "personalizing": {
+    "title": "Personalizing",
+    "description": "Personalization in progress"
+  },
+  "optimizing": {
+    "title": "Optimizing",
+    "description": "Optimization in progress"
+  },
+  "tuning": {
+    "title": "Tuning",
+    "description": "Tuning in progress"
+  },
+  "configuring": {
+    "title": "Configuring",
+    "description": "Configuration in progress"
+  },
+  "calibrating": {
+    "title": "Calibrating",
+    "description": "Calibration in progress"
+  },
+  "testing": {
+    "title": "Testing",
+    "description": "Testing in progress"
+  },
+  "validating": {
+    "title": "Validating",
+    "description": "Validation in progress"
+  },
+  "verifying": {
+    "title": "Verifying",
+    "description": "Verification in progress"
+  },
+  "certifying": {
+    "title": "Certifying",
+    "description": "Certification in progress"
+  },
+  "accrediting": {
+    "title": "Accrediting",
+    "description": "Accreditation in progress"
+  },
+  "licensing": {
+    "title": "Licensing",
+    "description": "Licensing in progress"
+  },
+  "registering": {
+    "title": "Registering",
+    "description": "Registration in progress"
+  },
+  "subscribing": {
+    "title": "Subscribing",
+    "description": "Subscription in progress"
+  },
+  "publishing": {
+    "title": "Publishing",
+    "description": "Publication in progress"
+  },
+  "sharing": {
+    "title": "Sharing",
+    "description": "Sharing in progress"
+  },
+  "synchronizing": {
+    "title": "Synchronizing",
+    "description": "Synchronization in progress"
+  },
+  "backingUp": {
+    "title": "Backing Up",
+    "description": "Backup in progress"
+  },
+  "restoring": {
+    "title": "Restoring",
+    "description": "Restoration in progress"
+  }
+}

@@ -3,6 +3,7 @@ import { X, RefreshCw, Plus, Link } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { SerialService, SerialPortInfo, SerialConfig } from '../services/ipc';
 import { PortSelect } from './ui/PortSelect';
+import { useI18n } from '../i18n/hooks';
 
 interface ConnectionDialogProps {
     isOpen: boolean;
@@ -12,6 +13,7 @@ interface ConnectionDialogProps {
 }
 
 export function ConnectionDialog({ isOpen, onClose, onConnect, defaultConfig }: ConnectionDialogProps) {
+    const { t } = useI18n();
     const [ports, setPorts] = useState<SerialPortInfo[]>([]);
     const [loading, setLoading] = useState(false);
 
@@ -56,7 +58,7 @@ export function ConnectionDialog({ isOpen, onClose, onConnect, defaultConfig }: 
                 {/* Header */}
                 <div className="flex items-center justify-between p-3 border-b border-border bg-muted/20">
                     <h3 className="font-semibold text-sm flex items-center gap-2">
-                        <Link className="w-4 h-4" /> New Connection
+                        <Link className="w-4 h-4" /> {t('dialogs.connection.title')}
                     </h3>
                     <button onClick={onClose} className="text-muted-foreground hover:text-foreground">
                         <X className="w-4 h-4" />
@@ -68,7 +70,7 @@ export function ConnectionDialog({ isOpen, onClose, onConnect, defaultConfig }: 
 
                     {/* Port Selection */}
                     <div className="space-y-1.5">
-                        <label className="text-xs font-medium text-muted-foreground">Port</label>
+                        <label className="text-xs font-medium text-muted-foreground">{t('labels.port')}</label>
                         <div className="flex items-center gap-2">
                             <PortSelect
                                 value={config.port_name}
@@ -78,7 +80,7 @@ export function ConnectionDialog({ isOpen, onClose, onConnect, defaultConfig }: 
                             <button
                                 onClick={refreshPorts}
                                 className="h-9 w-9 inline-flex items-center justify-center rounded border border-border bg-background hover:bg-accent disabled:opacity-50 flex-shrink-0"
-                                title="Refresh Ports"
+                                title={t('buttons.refreshPorts')}
                             >
                                 <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
                             </button>
@@ -87,7 +89,7 @@ export function ConnectionDialog({ isOpen, onClose, onConnect, defaultConfig }: 
 
                     {/* Baud Rate */}
                     <div className="space-y-1.5">
-                        <label className="text-xs font-medium text-muted-foreground">Baud Rate</label>
+                        <label className="text-xs font-medium text-muted-foreground">{t('labels.baudRate')}</label>
                         <select
                             className="h-9 w-full rounded border border-input bg-background px-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
                             value={config.baud_rate}
@@ -102,7 +104,7 @@ export function ConnectionDialog({ isOpen, onClose, onConnect, defaultConfig }: 
                     {/* Basic Settings (Collapsible or just standard) */}
                     <div className="grid grid-cols-3 gap-2">
                         <div className="space-y-1">
-                            <label className="text-[10px] font-medium text-muted-foreground">Data Bits</label>
+                            <label className="text-[10px] font-medium text-muted-foreground">{t('labels.dataBits')}</label>
                             <select
                                 className="h-7 w-full rounded border border-input bg-background px-1 text-xs"
                                 value={config.data_bits}
@@ -112,7 +114,7 @@ export function ConnectionDialog({ isOpen, onClose, onConnect, defaultConfig }: 
                             </select>
                         </div>
                         <div className="space-y-1">
-                            <label className="text-[10px] font-medium text-muted-foreground">Parity</label>
+                            <label className="text-[10px] font-medium text-muted-foreground">{t('labels.parity')}</label>
                             <select
                                 className="h-7 w-full rounded border border-input bg-background px-1 text-xs"
                                 value={config.parity}
@@ -124,7 +126,7 @@ export function ConnectionDialog({ isOpen, onClose, onConnect, defaultConfig }: 
                             </select>
                         </div>
                         <div className="space-y-1">
-                            <label className="text-[10px] font-medium text-muted-foreground">Stop Bits</label>
+                            <label className="text-[10px] font-medium text-muted-foreground">{t('labels.stopBits')}</label>
                             <select
                                 className="h-7 w-full rounded border border-input bg-background px-1 text-xs"
                                 value={config.stop_bits}
@@ -144,14 +146,14 @@ export function ConnectionDialog({ isOpen, onClose, onConnect, defaultConfig }: 
                         onClick={onClose}
                         className="px-3 py-1.5 text-xs font-medium hover:bg-black/5 rounded"
                     >
-                        Cancel
+                        {t('buttons.cancel')}
                     </button>
                     <button
                         onClick={handleConnect}
                         disabled={!config.port_name}
                         className="px-3 py-1.5 bg-primary text-primary-foreground text-xs font-medium rounded shadow hover:bg-primary/90 disabled:opacity-50 flex items-center gap-1.5"
                     >
-                        <Plus className="w-3.5 h-3.5" /> Add Connection
+                        <Plus className="w-3.5 h-3.5" /> {t('buttons.addConnection')}
                     </button>
                 </div>
             </div>

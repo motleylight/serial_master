@@ -1,6 +1,7 @@
 import { PortState } from '../store/serialStore';
 import { cn } from '../lib/utils';
 import { Activity, Power, PowerOff, X } from 'lucide-react';
+import { useI18n } from '../i18n/hooks';
 
 interface MiniTerminalProps {
     port: PortState;
@@ -19,6 +20,7 @@ function formatLogContent(data: Uint8Array | string): string {
 }
 
 export function MiniTerminal({ port, onClick, onClose }: MiniTerminalProps) {
+    const { t } = useI18n();
     // Get last 8 logs
     const recentLogs = port.logs.slice(-8);
 
@@ -47,7 +49,7 @@ export function MiniTerminal({ port, onClick, onClose }: MiniTerminalProps) {
                                 onClose();
                             }}
                             className="ml-1 p-0.5 rounded-sm text-muted-foreground hover:bg-red-100 hover:text-red-500 transition-colors"
-                            title="Remove Port"
+                            title={t('removePort') as string}
                         >
                             <X className="w-3.5 h-3.5" />
                         </button>

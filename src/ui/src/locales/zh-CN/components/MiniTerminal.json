@@ -1,0 +1,10 @@
+{
+  "tooltips": {
+    "removePort": "移除端口"
+  },
+  "labels": {
+    "tx": "发送",
+    "sys": "系统",
+    "err": "错误"
+  }
+}

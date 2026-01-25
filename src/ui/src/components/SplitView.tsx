@@ -7,6 +7,7 @@ import { cn } from '../lib/utils';
 import { SerialService, SerialPortInfo } from '../services/ipc';
 import { CommandInput, AutocompleteItem } from './CommandInput';
 import { CommandMini } from './CommandMini';
+import { useI18n } from '../i18n/hooks';
 
 interface SplitViewProps {
     ports: Record<string, PortState>;
@@ -57,6 +58,7 @@ export function SplitView({
     filePath,
     onFileChange
 }: SplitViewProps) {
+    const { t } = useI18n();
     const openPortIds = Object.keys(ports);
 
     // Available serial ports from system
@@ -74,7 +76,7 @@ export function SplitView({
             const portList = await SerialService.getPorts();
             setAvailablePorts(portList);
         } catch (e) {
-            console.error("Failed to get ports:", e);
+            console.error(t('components:SplitView.errors.failedToGetPorts'), e);
         } finally {
             setLoadingPorts(false);
         }
@@ -220,9 +222,9 @@ export function SplitView({
                                 ) : (
                                     <div className="absolute inset-0 flex items-center justify-center text-muted-foreground text-sm bg-muted/10 flex-col gap-2">
                                         {pane.portId ? (
-                                            <span>Opening {pane.portId}...</span>
+                                            <span>{t('components:SplitView.status.openingPort', { portId: pane.portId })}</span>
                                         ) : (
-                                            <span>Select a port below</span>
+                                            <span>{t('components:SplitView.status.selectPortBelow')}</span>
                                         )}
                                     </div>
                                 )}
@@ -314,7 +316,7 @@ export function SplitView({
                                             "bg-background/95 hover:bg-accent cursor-pointer group/handle",
                                             !pane.miniCollapsed ? "w-12 bg-primary/5 hover:bg-primary/10 border-primary/20" : "w-12"
                                         )}
-                                        title={pane.miniCollapsed ? "Show Shortcuts" : "Hide Shortcuts"}
+                                        title={pane.miniCollapsed ? t('components:SplitView.tooltips.showShortcuts') : t('components:SplitView.tooltips.hideShortcuts')}
                                     >
                                         {pane.miniCollapsed ? (
                                             <ChevronUp className="w-3 h-3 text-muted-foreground/70 group-hover/handle:text-primary transition-colors" />
@@ -332,7 +334,7 @@ export function SplitView({
                                         onChange={(e) => handlePortSelect(index, e.target.value || null)}
                                         className="h-7 pl-2 pr-6 text-xs border border-border rounded bg-background appearance-none cursor-pointer hover:bg-accent/50 font-mono"
                                     >
-                                        <option value="">--</option>
+                                        <option value="">{t('components:SplitView.selectOptions.dashDash')}</option>
                                         {Array.from(allPortNames).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })).map(name => {
                                             const isOpen = !!ports[name];
                                             const isConnected = ports[name]?.connected;
@@ -348,7 +350,7 @@ export function SplitView({
                                 <button
                                     onClick={refreshPorts}
                                     className="h-7 w-7 flex items-center justify-center hover:bg-accent rounded border border-border bg-background"
-                                    title="Refresh Ports"
+                                    title={t('components:SplitView.tooltips.refreshPorts')}
                                 >
                                     <RefreshCw className={cn("w-3 h-3", loadingPorts && "animate-spin")} />
                                 </button>

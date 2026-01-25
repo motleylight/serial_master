@@ -9,6 +9,7 @@ import { List, type ListImperativeAPI, type RowComponentProps } from 'react-wind
 import { AutoSizer } from 'react-virtualized-auto-sizer';
 import { TerminalConfig } from '../../hooks/useAppConfig';
 import { SearchOverlay } from './SearchOverlay';
+import { useI18n } from '../../i18n/hooks';
 
 interface TerminalContainerProps {
     logs: LogData[];
@@ -272,6 +273,7 @@ const LogRow = ({ index, style, logs, viewMode, matchResults, currentMatchIndex,
 
 export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChange }: TerminalContainerProps) => {
     // Local state initialized from config, kept in sync via useEffect
+    const { t } = useI18n();
     const [autoScroll, setAutoScroll] = useState(config.autoScroll);
     const [viewMode, setViewMode] = useState<ViewMode>(config.hexMode ? 'HEX' : 'ASCII');
     const [wordWrap, setWordWrap] = useState(config.wordWrap);
@@ -848,15 +850,15 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                 <div className="flex items-center px-2 py-1 gap-2">
                     {/* LEFT CONTROLS: Clear, Load, Save, Info */}
                     <div className="flex items-center gap-1 shrink-0">
-                        <button onClick={onClear} className="shrink-0 p-1 hover:bg-black/10 rounded" title="Clear Output">
+                        <button onClick={onClear} className="shrink-0 p-1 hover:bg-black/10 rounded" title={t('components:TerminalContainer.tooltips.clearOutput') as string}>
                             <Trash2 className="w-4 h-4 text-muted-foreground" />
                         </button>
                         {setLogs && (
-                            <button onClick={handleLoadLog} className="shrink-0 p-1 hover:bg-black/10 rounded" title="Load Log">
+                            <button onClick={handleLoadLog} className="shrink-0 p-1 hover:bg-black/10 rounded" title={t('components:TerminalContainer.tooltips.loadLog') as string}>
                                 <FolderOpen className="w-4 h-4 text-muted-foreground" />
                             </button>
                         )}
-                        <button onClick={handleSaveLog} className="shrink-0 p-1 hover:bg-black/10 rounded" title="Save Log">
+                        <button onClick={handleSaveLog} className="shrink-0 p-1 hover:bg-black/10 rounded" title={t('components:TerminalContainer.tooltips.saveLog') as string}>
                             <SaveIcon className="w-4 h-4 text-muted-foreground" />
                         </button>
 
@@ -868,9 +870,9 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                                 "shrink-0 px-2 py-0.5 rounded text-[10px] font-medium border border-transparent transition-colors whitespace-nowrap",
                                 showMetadata ? "bg-primary/10 text-primary border-primary/20" : "text-muted-foreground hover:bg-black/5"
                             )}
-                            title="Toggle Timestamp & Info & SYS messages"
+                            title={t('components:TerminalContainer.tooltips.toggleTimestampInfoSys') as string}
                         >
-                            Info
+                            {t('components:TerminalContainer.labels.info') as string}
                         </button>
 
                         <div className="shrink-0 h-4 w-[1px] bg-border mx-1" />
@@ -884,8 +886,8 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
 
                         <input
                             type="text"
-                            placeholder={includeTypeInSearch ? "Filter (RX/TX ...)..." : (isRegex ? "Filter regex..." : "Filter...")}
-                            title="Ctrl+F for Search mode"
+                            placeholder={includeTypeInSearch ? t('components:TerminalContainer.placeholders.filterRxTx') as string : (isRegex ? t('components:TerminalContainer.placeholders.filterRegex') as string : t('components:TerminalContainer.placeholders.filter') as string)}
+                            title={t('components:TerminalContainer.tooltips.ctrlFForSearchMode') as string}
                             className={cn(
                                 "w-full h-7 pl-7 pr-[115px] text-xs rounded border bg-background focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-50 disabled:cursor-not-allowed",
                                 !isRegexValid ? "border-red-500 focus:ring-red-500" : "border-input"
@@ -903,7 +905,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                                     "disabled:opacity-50 disabled:cursor-not-allowed",
                                     isRegex ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
                                 )}
-                                title={isRegex ? "Regex mode" : "Plain text mode"}
+                                title={isRegex ? t('components:TerminalContainer.tooltips.regexMode') as string : t('components:TerminalContainer.tooltips.plainTextMode') as string}
                             >
                                 .*
                             </button>
@@ -916,7 +918,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                                             "disabled:opacity-50 disabled:cursor-not-allowed",
                                             caseSensitive ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
                                         )}
-                                        title={caseSensitive ? "Case sensitive" : "Case insensitive"}
+                                        title={caseSensitive ? t('components:TerminalContainer.tooltips.caseSensitive') as string : t('components:TerminalContainer.tooltips.caseInsensitive') as string}
                                     >
                                         Aa
                                     </button>
@@ -927,7 +929,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                                             "disabled:opacity-50 disabled:cursor-not-allowed",
                                             enableCrossLine ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
                                         )}
-                                        title={enableCrossLine ? "Cross-line allowed" : "Enable cross-line"}
+                                        title={enableCrossLine ? t('components:TerminalContainer.tooltips.crossLineAllowed') as string : t('components:TerminalContainer.tooltips.enableCrossLine') as string}
                                     >
                                         <span className="font-mono text-xs font-bold">\n</span>
                                     </button>
@@ -940,7 +942,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                                     "disabled:opacity-50 disabled:cursor-not-allowed",
                                     includeTypeInSearch ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
                                 )}
-                                title={includeTypeInSearch ? "Search includes type (RX/TX/SYS/ERR)" : "Search content only"}
+                                title={includeTypeInSearch ? t('components:TerminalContainer.tooltips.searchIncludesType') as string : t('components:TerminalContainer.tooltips.searchContentOnly') as string}
                             >
                                 @
                             </button>
@@ -949,7 +951,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
 
                     {/* CTX Input (Always visible) */}
                     <div className="flex items-center gap-1 shrink-0">
-                        <span className="text-[10px] font-medium text-muted-foreground" title="Context lines">Ctx:</span>
+                        <span className="text-[10px] font-medium text-muted-foreground" title={t('components:TerminalContainer.tooltips.contextLines') as string}>{t('components:TerminalContainer.labels.ctx') as string}</span>
                         <input
                             type="number"
                             min="0"
@@ -966,7 +968,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                         <span className={cn(
                             "text-[10px] text-muted-foreground bg-black/5 px-2 py-1 rounded whitespace-nowrap text-center min-w-[3em] shrink-0",
                         )}>
-                            {totalMatches} results
+                            {totalMatches} {t('results') as string}
                         </span>
                     )}
 
@@ -979,7 +981,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                                 "p-1 rounded transition-colors",
                                 showControlChars ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-black/5"
                             )}
-                            title={showControlChars ? "Hide Control Characters" : "Show Control Characters (CR/LF)"}
+                            title={showControlChars ? t('hideControlChars') as string : t('showControlChars') as string}
                         >
                             <Pilcrow className="w-4 h-4" />
                         </button>
@@ -989,7 +991,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                                 "p-1 rounded transition-colors",
                                 wordWrap ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-black/5"
                             )}
-                            title={wordWrap ? "Word Wrap On" : "Word Wrap Off"}
+                            title={wordWrap ? t('wordWrapOn') as string : t('wordWrapOff') as string}
                         >
                             <WrapText className="w-4 h-4" />
                         </button>
@@ -1008,10 +1010,10 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                                 "px-1.5 py-0.5 rounded text-[9px] font-medium border border-transparent transition-colors flex flex-col items-center leading-tight",
                                 autoScroll ? "bg-primary/10 text-primary border-primary/20" : "text-muted-foreground hover:bg-black/5"
                             )}
-                            title={autoScroll ? "Auto Scroll On" : "Auto Scroll Off"}
+                            title={autoScroll ? t('autoScrollOn') as string : t('autoScrollOff') as string}
                         >
-                            <span>Auto</span>
-                            <span>Scroll</span>
+                            <span>{t('auto') as string}</span>
+                            <span>{t('scroll') as string}</span>
                         </button>
 
                     </div>

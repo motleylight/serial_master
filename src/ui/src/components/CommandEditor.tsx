@@ -4,6 +4,7 @@ import { useScriptRunner } from '../hooks/useScriptRunner';
 import { SerialService } from '../services/ipc';
 import { Loader2, Square, HelpCircle, X, ChevronDown, ChevronRight } from 'lucide-react';
 import { createRoot } from 'react-dom/client';
+import { useI18n } from '../i18n/hooks';
 
 interface CommandEditorProps {
     content: string;
@@ -16,6 +17,8 @@ interface CommandEditorProps {
 }
 
 export function CommandEditor({ content, setContent, onSend, onLog, connected, wordWrap = 'off', appendMode = 'None' }: CommandEditorProps) {
+
+    const { t } = useI18n();
 
     const editorRef = useRef<any>(null);
     const monacoRef = useRef<any>(null);
@@ -118,7 +121,7 @@ export function CommandEditor({ content, setContent, onSend, onLog, connected, w
                     const isSupported = lang === '' || lang === 'js' || lang === 'javascript';
 
                     if (!isSupported) {
-                        return { type: 'error', data: `Unsupported language: ${lang}. Please use 'js' or leave empty.` };
+                        return { type: 'error', data: t('components:CommandEditor.errors.unsupportedLanguage', { lang }) as string };
                     }
 
                     return { type: 'script', data: range };
@@ -130,7 +133,7 @@ export function CommandEditor({ content, setContent, onSend, onLog, connected, w
         if (trimmed.startsWith('*') && trimmed.endsWith('*') && trimmed.length > 1) {
             const hexStr = trimmed.substring(1, trimmed.length - 1).trim();
             const cleanHex = hexStr.replace(/[^0-9A-Fa-f]/g, '');
-            if (cleanHex.length % 2 !== 0) return { type: 'error', data: 'Invalid Hex Length' };
+            if (cleanHex.length % 2 !== 0) return { type: 'error', data: t('components:CommandEditor.errors.invalidHexLength') as string };
 
             const bytes = new Uint8Array(cleanHex.length / 2);
             for (let i = 0; i < cleanHex.length; i += 2) {
@@ -297,7 +300,7 @@ export function CommandEditor({ content, setContent, onSend, onLog, connected, w
                             options: {
                                 isWholeLine: false,
                                 glyphMarginClassName: 'run-glyph-margin',
-                                glyphMarginHoverMessage: { value: 'Run Script' }
+                                glyphMarginHoverMessage: { value: t('components:CommandEditor.tooltips.runScript') as string }
                             }
                         });
                     } else {
@@ -306,7 +309,7 @@ export function CommandEditor({ content, setContent, onSend, onLog, connected, w
                             options: {
                                 isWholeLine: false,
                                 glyphMarginClassName: 'unsupported-glyph-margin',
-                                glyphMarginHoverMessage: { value: `Unsupported language: ${lang || '?'}. Only JS is supported.` }
+                                glyphMarginHoverMessage: { value: t('components:CommandEditor.tooltips.unsupportedLanguage', { lang: lang || '?' }) as string }
                             }
                         });
                     }
@@ -326,7 +329,7 @@ export function CommandEditor({ content, setContent, onSend, onLog, connected, w
                     options: {
                         isWholeLine: false,
                         glyphMarginClassName: 'run-glyph-margin',
-                        glyphMarginHoverMessage: { value: isHex ? 'Run Hex' : 'Send Line' }
+                        glyphMarginHoverMessage: { value: isHex ? t('components:CommandEditor.tooltips.runHex') as string : t('components:CommandEditor.tooltips.sendLine') as string }
                     }
                 });
 
@@ -396,7 +399,7 @@ export function CommandEditor({ content, setContent, onSend, onLog, connected, w
                 };
 
                 return (
-                    <div onClick={handleClick} title={collapsed ? "Unfold" : "Fold"} className="command-fold-widget">
+                    <div onClick={handleClick} title={collapsed ? t('components:CommandEditor.tooltips.unfold') as string : t('components:CommandEditor.tooltips.fold') as string} className="command-fold-widget">
                         {collapsed ? (
                             <ChevronRight className="w-4 h-4 text-muted-foreground hover:text-primary" />
                         ) : (
@@ -531,51 +534,52 @@ export function CommandEditor({ content, setContent, onSend, onLog, connected, w
                 {showHelp && (
                     <div className="absolute inset-2 bg-background/95 backdrop-blur-sm border border-border shadow-lg rounded-md z-10 overflow-y-auto p-4 flex flex-col">
                         <div className="flex justify-between items-start mb-4 border-b pb-2">
-                            <h2 className="text-lg font-bold">Commands & Scripting Guide</h2>
+                            <h2 className="text-lg font-bold">{t('components:CommandEditor.helpPanel.title') as string}</h2>
                             <button onClick={() => setShowHelp(false)} className="p-1 hover:bg-muted rounded"><X className="w-4 h-4" /></button>
                         </div>
                         <div className="prose prose-sm dark:prose-invert max-w-none space-y-6">
                             <div>
-                                <h3 className="text-base font-semibold">Message Format</h3>
+                                <h3 className="text-base font-semibold">{t('components:CommandEditor.helpPanel.sections.messageFormat') as string}</h3>
                                 <ul className="list-disc pl-4 space-y-1">
-                                    <li><strong># Name</strong>: Command Header</li>
-                                    <li><strong>Hello</strong>: Plain Text Command</li>
-                                    <li><strong>*AA BB*</strong>: Hex Command (wrapped in asterisks)</li>
+                                    <li><strong># Name</strong>: {t('components:CommandEditor.helpPanel.messageFormatItems.commandHeader') as string}</li>
+                                    <li><strong>Hello</strong>: {t('components:CommandEditor.helpPanel.messageFormatItems.plainTextCommand') as string}</li>
+                                    <li><strong>*AA BB*</strong>: {t('components:CommandEditor.helpPanel.messageFormatItems.hexCommand') as string}</li>
                                 </ul>
                             </div>
 
                             <div>
-                                <h3 className="text-base font-semibold">JavaScript API</h3>
-                                <p className="text-xs text-muted-foreground mb-2">Use <code>```js</code> blocks. No imports needed.</p>
+                                <h3 className="text-base font-semibold">{t('components:CommandEditor.helpPanel.sections.javascriptAPI') as string}</h3>
+                                <p className="text-xs text-muted-foreground mb-2">{t('components:CommandEditor.helpPanel.apiDescription') as string}</p>
                                 <ul className="list-disc pl-4 space-y-1">
-                                    <li><code>send(data)</code>: Send string, bytes <code>[0xAA]</code>, or Hex String <code>"*AA BB*"</code></li>
-                                    <li><code>recv(timeout)</code>: Wait for data and return <strong>String</strong> (or null)</li>
-                                    <li><code>recv_hex(timeout)</code>: Wait for data and return <strong>Uint8Array</strong> (or null)</li>
-                                    <li><code>delay(ms)</code>: Pause execution (e.g. <code>delay(1000)</code>)</li>
-                                    <li><code>log(msg)</code>: Print to system log</li>
-                                    <li><code>cmd[i]</code>: Access other commands (Array of strings)</li>
+                                    <li><code>send(data)</code>: {t('components:CommandEditor.helpPanel.apiDescriptions.send') as string}</li>
+                                    <li><code>recv(timeout)</code>: {t('components:CommandEditor.helpPanel.apiDescriptions.recv') as string}</li>
+                                    <li><code>recv_hex(timeout)</code>: {t('components:CommandEditor.helpPanel.apiDescriptions.recvHex') as string}</li>
+                                    <li><code>delay(ms)</code>: {t('components:CommandEditor.helpPanel.apiDescriptions.delay') as string}</li>
+                                    <li><code>log(msg)</code>: {t('components:CommandEditor.helpPanel.apiDescriptions.log') as string}</li>
+                                    <li><code>cmd[i]</code>: {t('components:CommandEditor.helpPanel.apiDescriptions.cmd') as string}</li>
                                 </ul>
                             </div>
 
                             <div>
-                                <h3 className="text-base font-semibold">Script Examples</h3>
+                                <h3 className="text-base font-semibold">{t('components:CommandEditor.helpPanel.sections.scriptExamples') as string}</h3>
 
                                 <div className="space-y-4">
                                     {/* Example 1 */}
                                     <div>
-                                        <div className="font-medium text-xs mb-1">1. Send & Wait (AT Command)</div>
+                                        <div className="font-medium text-xs mb-1">{t('components:CommandEditor.helpPanel.examples.sendWait') as string}</div>
                                         <pre className="bg-muted p-2 rounded text-xs overflow-x-auto">
                                             {`\`\`\`js
 log("Sending Query...");
+// ${t('components:CommandEditor.helpPanel.examples.sendWaitComment1') as string}
 send("AT+VERSION\\r\\n");
 
-// Wait for string response (1s timeout)
+// ${t('components:CommandEditor.helpPanel.examples.sendWaitComment2') as string}
 const resp = recv(1000); 
 
 if (resp) {
-    log("Reply: " + resp);
+    log("${t('components:CommandEditor.helpPanel.examples.sendWaitComment3') as string} " + resp);
 } else {
-    log("Timeout - No Reply");
+    log("${t('components:CommandEditor.helpPanel.examples.sendWaitComment4') as string}");
 }
 \`\`\``}
                                         </pre>
@@ -583,37 +587,37 @@ if (resp) {
 
                                     {/* Example 2 */}
                                     <div>
-                                        <div className="font-medium text-xs mb-1">2. Loop Commands</div>
+                                        <div className="font-medium text-xs mb-1">{t('components:CommandEditor.helpPanel.examples.loopCommands') as string}</div>
                                         <pre className="bg-muted p-2 rounded text-xs overflow-x-auto">
                                             {`\`\`\`js
-// Send all defined commands in file
-log("Broadcasting " + (cmd.length - 1) + " commands...");
+// ${t('components:CommandEditor.helpPanel.examples.loopCommands') as string}
+log("${t('components:CommandEditor.helpPanel.examples.loopCommandsComment1') as string} " + (cmd.length - 1) + " ${t('components:CommandEditor.helpPanel.examples.loopCommandsComment2') as string}");
 
 for(let i = 0; i < cmd.length - 1; i++) {
     send(cmd[i] + "\\r\\n"); 
-    delay(200); // 200ms interval
+    delay(200); // ${t('components:CommandEditor.helpPanel.examples.loopCommandsComment3') as string}
 }
-log("Broadcast Complete");
+log("${t('components:CommandEditor.helpPanel.examples.loopCommandsComment4') as string}");
 \`\`\``}
                                         </pre>
                                     </div>
 
                                     {/* Example 3 */}
                                     <div>
-                                        <div className="font-medium text-xs mb-1">3. Hex Handshake</div>
+                                        <div className="font-medium text-xs mb-1">{t('components:CommandEditor.helpPanel.examples.hexHandshake') as string}</div>
                                         <pre className="bg-muted p-2 rounded text-xs overflow-x-auto">
                                             {`\`\`\`js
-// Send 0x55 0xAA
+// ${t('components:CommandEditor.helpPanel.examples.hexHandshakeComment1') as string}
 send([0x55, 0xAA]); 
 
-// Wait for 0xAA 0x55 response (Uint8Array)
+// ${t('components:CommandEditor.helpPanel.examples.hexHandshakeComment2') as string}
 const data = recv_hex(2000); 
 
 if (data && data.length >= 2 && data[0] === 0xAA) {
-    log("Handshake OK!");
-    send([0x06]); // ACK
+    log("${t('components:CommandEditor.helpPanel.examples.hexHandshakeComment3') as string}");
+    send([0x06]); // ${t('components:CommandEditor.helpPanel.examples.hexHandshakeComment4') as string}
 } else {
-    log("Invalid Handshake");
+    log("${t('components:CommandEditor.helpPanel.examples.hexHandshakeComment5') as string}");
 }
 \`\`\``}
                                         </pre>
@@ -628,24 +632,24 @@ if (data && data.length >= 2 && data[0] === 0xAA) {
                 {scriptStatus === 'running' ? (
                     <div className="flex items-center gap-2 text-primary font-medium">
                         <Loader2 className="w-3 h-3 animate-spin" />
-                        <span>Running Script...</span>
+                        <span>{t('components:CommandEditor.status.runningScript') as string}</span>
                         <button onClick={stopScript} className="ml-2 hover:text-red-500 flex items-center gap-1">
                             <Square className="w-3 h-3 fill-current" />
-                            Stop
+                            {t('components:CommandEditor.status.stop') as string}
                         </button>
                     </div>
                 ) : (
                     <div className="flex items-center gap-4">
-                        <span># Header &nbsp; *Hex* &nbsp; ```js Script</span>
+                        <span>{t('components:CommandEditor.bottomHelp.text') as string}</span>
                     </div>
                 )}
                 <button
                     onClick={() => setShowHelp(!showHelp)}
                     className={`flex items-center gap-1 hover:text-foreground ${showHelp ? 'text-primary font-medium' : ''}`}
-                    title="Toggle Help"
+                    title={t('components:CommandEditor.tooltips.toggleHelp') as string}
                 >
                     <HelpCircle className="w-3 h-3" />
-                    <span>Help</span>
+                    <span>{t('components:CommandEditor.bottomHelp.helpText') as string}</span>
                 </button>
             </div>
         </div >

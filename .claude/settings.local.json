@@ -4,7 +4,10 @@
       "Bash(cargo:*)",
       "Bash(npx tauri:*)",
       "Bash(npm run dev)",
-      "Bash(move:*)"
+      "Bash(move:*)",
+      "Bash(dir:*)",
+      "Bash(npm install:*)",
+      "Bash(npx tsc:*)"
     ]
   }
 }

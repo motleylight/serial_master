@@ -6,6 +6,7 @@ import { useScriptRunner } from '../hooks/useScriptRunner';
 import { SerialService } from '../services/ipc';
 import { useParsedCommands } from '../hooks/useParsedCommands';
 import { SavedCommand } from '../lib/command-utils';
+import { useI18n } from '../i18n/hooks';
 
 import {
     DndContext,
@@ -105,6 +106,7 @@ export function CommandMini({
     availableFiles,
     onFileChange
 }: CommandMiniProps) {
+    const { t } = useI18n();
     // Only enable parsing hook if setContent is provided, effectively enabling DnD logic.
     // If not provided (legacy usage), we should fallback? 
     // Actually useParsedCommands works fine even if we don't call updateCommands (read-only).
@@ -253,7 +255,7 @@ export function CommandMini({
     if (commands.length === 0) {
         return (
             <div className="flex items-center gap-2 px-2 py-1">
-                <span className="text-xs text-muted-foreground bg-white/80 px-2 py-0.5 rounded shadow-sm">无可用命令</span>
+                <span className="text-xs text-muted-foreground bg-white/80 px-2 py-0.5 rounded shadow-sm">{t('components:CommandManager.noCommands')}</span>
                 {onClose && (
                     <button
                         onClick={onClose}

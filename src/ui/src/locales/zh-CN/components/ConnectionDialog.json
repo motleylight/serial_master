@@ -1,0 +1,14 @@
+{
+  "title": "新建连接",
+  "port": "端口",
+  "baudRate": "波特率",
+  "dataBits": "数据位",
+  "stopBits": "停止位",
+  "parity": "奇偶校验",
+  "flowControl": "流控制",
+  "timeout": "超时",
+  "connect": "连接",
+  "cancel": "取消",
+  "autoConnect": "自动连接",
+  "rememberSettings": "记住设置"
+}

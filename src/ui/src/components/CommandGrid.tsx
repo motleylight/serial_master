@@ -6,6 +6,7 @@ import { SerialService } from '../services/ipc';
 import { useParsedCommands } from '../hooks/useParsedCommands';
 import { SavedCommand } from '../lib/command-utils';
 import { cn } from '../lib/utils';
+import { useI18n } from '../i18n/hooks';
 
 import {
     DndContext,
@@ -51,6 +52,7 @@ const SortableCommandItem = ({
     connected: boolean;
     wordWrap: 'on' | 'off';
 }) => {
+    const { t } = useI18n();
     const {
         attributes,
         listeners,
@@ -104,7 +106,7 @@ const SortableCommandItem = ({
                         {...attributes}
                         {...listeners}
                         className="cursor-move text-muted-foreground/40 hover:text-foreground active:text-primary transition-colors p-0.5"
-                        title="Drag to reorder"
+                        title={t('components:CommandGrid.tooltips.dragToReorder') as string}
                     >
                         <GripVertical className="w-3.5 h-3.5" />
                     </div>
@@ -123,7 +125,7 @@ const SortableCommandItem = ({
                                     ? "text-blue-600 hover:bg-blue-100/50 hover:text-blue-700 active:scale-95"
                                     : "text-green-600 hover:bg-green-100/50 hover:text-green-700 active:scale-95"
                         )}
-                        title={cmd.isScript ? "Run Script" : "Send"}
+                        title={cmd.isScript ? t('components:CommandGrid.tooltips.runScript') as string : t('components:CommandGrid.tooltips.send') as string}
                     >
                         <Play className="w-3.5 h-3.5 fill-current" />
                     </button>
@@ -138,7 +140,7 @@ const SortableCommandItem = ({
                         className="flex-1 bg-transparent font-medium border-none focus:ring-0 p-0 px-1 text-foreground placeholder-muted-foreground/50 transition-colors focus:placeholder-transparent outline-none truncate min-w-0"
                         value={cmd.name}
                         onChange={(e) => onUpdate(cmd.id, 'name', e.target.value)}
-                        placeholder="Command Name"
+                        placeholder={t('components:CommandGrid.placeholders.commandName') as string}
                     />
 
                     <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity duration-200 shrink-0">
@@ -147,7 +149,7 @@ const SortableCommandItem = ({
                             <button
                                 onClick={() => setIsExpanded(!isExpanded)}
                                 className="p-0.5 text-muted-foreground hover:text-primary rounded-sm transition-colors"
-                                title={isExpanded ? "Collapse" : "Expand"}
+                                title={isExpanded ? t('components:CommandGrid.tooltips.collapse') as string : t('components:CommandGrid.tooltips.expand') as string}
                             >
                                 {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                             </button>
@@ -163,7 +165,7 @@ const SortableCommandItem = ({
                         <button
                             onClick={() => onDelete(cmd.id)}
                             className="p-0.5 text-muted-foreground/60 hover:text-red-500 rounded-sm transition-colors"
-                            title="Delete"
+                            title={t('components:CommandGrid.tooltips.delete') as string}
                         >
                             <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -176,9 +178,9 @@ const SortableCommandItem = ({
                         <div
                             className="w-full bg-muted/60 rounded border border-transparent px-1.5 py-1 font-mono text-[10px] text-blue-600 truncate cursor-pointer hover:bg-muted/80 transition-colors select-none"
                             onClick={() => setIsExpanded(true)}
-                            title="Click to expand script"
+                            title={t('components:CommandGrid.tooltips.clickToExpandScript') as string}
                         >
-                            {cmd.command.split('\n')[0] || '// Empty Script'}
+                            {cmd.command.split('\n')[0] || t('components:CommandGrid.comments.emptyScript') as string}
                             <span className="text-muted-foreground/50 ml-1.5 text-[9px]">
                                 {cmd.command.split('\n').filter(l => l.trim()).length > 1 ? `+${cmd.command.split('\n').filter(l => l.trim()).length - 1} lines` : ''}
                             </span>
@@ -195,7 +197,7 @@ const SortableCommandItem = ({
                             onChange={(e) => {
                                 onUpdate(cmd.id, 'command', e.target.value);
                             }}
-                            placeholder={cmd.isScript ? "JavaScript Code..." : (cmd.isHex ? "Hex Data (e.g. AA 55)" : "Text Data")}
+                            placeholder={cmd.isScript ? t('components:CommandGrid.placeholders.javascriptCode') as string : (cmd.isHex ? t('components:CommandGrid.placeholders.hexData') as string : t('components:CommandGrid.placeholders.textData') as string)}
                             rows={1}
                             style={{ minHeight: '26px' }}
                             spellCheck={false}
@@ -209,6 +211,7 @@ const SortableCommandItem = ({
 
 
 export function CommandGrid({ content, setContent, onSend, onLog, connected, onAdd, wordWrap = 'off', appendMode = 'None' }: CommandGridProps) {
+    const { t } = useI18n();
     const { commands, updateCommands } = useParsedCommands(content, setContent);
 
     // --- DnD Sensors ---
@@ -309,7 +312,7 @@ export function CommandGrid({ content, setContent, onSend, onLog, connected, onA
                 <div className="flex items-center justify-between bg-blue-50 px-2 py-1 rounded text-xs text-blue-700 mb-2 border border-blue-200">
                     <div className="flex items-center gap-2">
                         <Loader2 className="w-3 h-3 animate-spin" />
-                        <span>Script Running...</span>
+                        <span>{t('components:CommandGrid.status.scriptRunning') as string}</span>
                     </div>
                     <button onClick={stopScript} className="p-0.5 hover:bg-blue-100 rounded">
                         <Square className="w-3 h-3 fill-current" />
@@ -346,7 +349,7 @@ export function CommandGrid({ content, setContent, onSend, onLog, connected, onA
                     className="flex items-center justify-center w-full py-2 border-2 border-dashed border-border/60 hover:border-primary/50 rounded-md text-muted-foreground hover:text-primary transition-colors gap-2"
                 >
                     <Plus className="w-4 h-4" />
-                    <span className="text-xs font-medium">Add Command</span>
+                    <span className="text-xs font-medium">{t('components:CommandGrid.buttons.addCommand') as string}</span>
                 </button>
             </div>
         </div>

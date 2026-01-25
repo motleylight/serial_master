@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, KeyboardEvent } from 'react';
 import { cn } from '../lib/utils';
+import { useI18n } from '../i18n/hooks';
 
 export interface AutocompleteItem {
     id: string;
@@ -26,6 +27,7 @@ export function CommandInput({
     suggestions,
     className
 }: CommandInputProps) {
+    const { t } = useI18n();
     const [showDropdown, setShowDropdown] = useState(false);
     const [selectedIndex, setSelectedIndex] = useState(0);
     const inputRef = useRef<HTMLInputElement>(null);
@@ -130,7 +132,7 @@ export function CommandInput({
                 onKeyDown={handleKeyDown}
                 onFocus={handleFocus}
                 onBlur={handleBlur}
-                placeholder={placeholder}
+                placeholder={placeholder === "Send..." ? t('components:CommandInput.placeholderDefault') : placeholder}
                 disabled={disabled}
                 className="w-full h-7 px-2 text-xs border border-border rounded bg-background disabled:opacity-50 disabled:cursor-not-allowed"
             />
@@ -158,7 +160,7 @@ export function CommandInput({
                                     ? "bg-blue-100 text-blue-700"
                                     : "bg-gray-100 text-gray-600"
                             )}>
-                                {item.type === 'command' ? 'CMD' : 'HIS'}
+                                {item.type === 'command' ? t('components:CommandInput.commandLabel') : t('components:CommandInput.historyLabel')}
                             </span>
                             <span className="truncate font-mono">{item.text}</span>
                         </div>

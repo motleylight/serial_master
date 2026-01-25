@@ -1,0 +1,26 @@
+{
+  "tooltips": {
+    "dragToReorder": "Drag to reorder",
+    "runScript": "Run Script",
+    "send": "Send",
+    "collapse": "Collapse",
+    "expand": "Expand",
+    "delete": "Delete",
+    "clickToExpandScript": "Click to expand script"
+  },
+  "placeholders": {
+    "commandName": "Command Name",
+    "javascriptCode": "JavaScript Code...",
+    "hexData": "Hex Data (e.g. AA 55)",
+    "textData": "Text Data"
+  },
+  "status": {
+    "scriptRunning": "Script Running..."
+  },
+  "buttons": {
+    "addCommand": "Add Command"
+  },
+  "comments": {
+    "emptyScript": "// Empty Script"
+  }
+}

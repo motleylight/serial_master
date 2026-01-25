@@ -1,0 +1,14 @@
+{
+  "tooltips": {
+    "restoreSidebar": "恢复侧边栏",
+    "switchCommandFile": "切换命令文件 ({{fileName}})",
+    "stopScript": "停止脚本",
+    "expandSidebar": "展开侧边栏"
+  },
+  "buttons": {
+    "stop": "停止"
+  },
+  "errors": {
+    "invalidHexString": "无效的十六进制字符串"
+  }
+}

@@ -5,23 +5,24 @@ import { X, Save, FolderOpen, Play } from 'lucide-react';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
 import { ScriptService } from '../services/ScriptService';
+import { useI18n } from '../i18n/hooks';
 
 const JS_TEMPLATES = [
     {
-        name: 'Tx: Append Newline',
+        name: 'templateTxAppendNewline',
         type: 'pre_send',
         code: `// Append newline (0x0A)
 data.push(0x0A);`
     },
     {
-        name: 'Tx: Add Header/Footer',
+        name: 'templateTxAddHeaderFooter',
         type: 'pre_send',
         code: `// Add Header [0xAA] and Footer [0xFF]
 data.unshift(0xAA);
 data.push(0xFF);`
     },
     {
-        name: 'Tx: Modbus CRC16 (Example)',
+        name: 'templateTxModbusCRC16',
         type: 'pre_send',
         code: `// Simple CRC16 (Modbus)
 let crc = 0xFFFF;
@@ -36,7 +37,7 @@ data.push(crc & 0xFF);
 data.push((crc >> 8) & 0xFF);`
     },
     {
-        name: 'Rx: Filter 0xFF',
+        name: 'templateRxFilter0xFF',
         type: 'rx',
         code: `// Drop packet if it contains 0xFF
 if (data.includes(0xFF)) {
@@ -44,7 +45,7 @@ if (data.includes(0xFF)) {
 }`
     },
     {
-        name: 'Rx: Only Printable',
+        name: 'templateRxOnlyPrintable',
         type: 'rx',
         code: `// Keep only printable ASCII (32-126) or newline
 const filtered = data.filter(b => (b >= 32 && b <= 126) || b === 10 || b === 13);
@@ -56,15 +57,15 @@ data.push(...filtered);`
 
 const EXT_TEMPLATES = [
     {
-        name: 'Python Script',
+        name: 'templatePythonScript',
         code: 'python script.py'
     },
     {
-        name: 'Node Script',
+        name: 'templateNodeScript',
         code: 'node script.js'
     },
     {
-        name: 'Executable',
+        name: 'templateExecutable',
         code: './path/to/executable.exe'
     }
 ];
@@ -75,6 +76,7 @@ interface ScriptEditorProps {
 }
 
 export function ScriptEditor({ isOpen, onClose }: ScriptEditorProps) {
+    const { t } = useI18n();
     const [mode, setMode] = useState<'js' | 'external'>('external');
     const [activeTab, setActiveTab] = useState<'pre_send' | 'rx'>('rx');
 
@@ -268,13 +270,13 @@ export function ScriptEditor({ isOpen, onClose }: ScriptEditorProps) {
                                 className={`px-3 py-1 text-xs font-bold rounded-sm transition-all ${mode === 'external' ? 'bg-white text-purple-600 shadow-sm' : 'text-gray-500 hover:text-gray-800'}`}
                                 onClick={() => setMode('external')}
                             >
-                                External Command
+                                {t('components:ScriptEditor.externalCommand')}
                             </button>
                             <button
                                 className={`px-3 py-1 text-xs font-bold rounded-sm transition-all ${mode === 'js' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-500 hover:text-gray-800'}`}
                                 onClick={() => setMode('js')}
                             >
-                                JavaScript
+                                {t('components:ScriptEditor.javascript')}
                             </button>
                         </div>
 
@@ -285,13 +287,13 @@ export function ScriptEditor({ isOpen, onClose }: ScriptEditorProps) {
                                 className={`px-3 py-1 text-xs font-medium rounded-sm transition-all ${activeTab === 'rx' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-600 hover:text-gray-800'}`}
                                 onClick={() => setActiveTab('rx')}
                             >
-                                Rx Hook
+                                {t('components:ScriptEditor.rxHook')}
                             </button>
                             <button
                                 className={`px-3 py-1 text-xs font-medium rounded-sm transition-all ${activeTab === 'pre_send' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-600 hover:text-gray-800'}`}
                                 onClick={() => setActiveTab('pre_send')}
                             >
-                                Tx Hook
+                                {t('components:ScriptEditor.txHook')}
                             </button>
                         </div>
 
@@ -307,26 +309,26 @@ export function ScriptEditor({ isOpen, onClose }: ScriptEditorProps) {
                             }}
                             defaultValue=""
                         >
-                            <option value="" disabled>Templates...</option>
-                            {((mode === 'js' ? JS_TEMPLATES.filter(t => t.type === activeTab) : EXT_TEMPLATES) as any[]).map((t, i) => (
-                                <option key={i} value={t.code}>{t.name}</option>
+                            <option value="" disabled>{t('components:ScriptEditor.templates')}</option>
+                            {((mode === 'js' ? JS_TEMPLATES.filter(item => item.type === activeTab) : EXT_TEMPLATES) as any[]).map((template, i) => (
+                                <option key={i} value={template.code}>{t(template.name)}</option>
                             ))}
                         </select>
                     </div>
 
                     <div className="flex gap-2">
-                        <button onClick={handleOpenFile} className="p-1.5 hover:bg-gray-200 rounded text-gray-600 hover:text-gray-900 transition-colors" title="Open File">
+                        <button onClick={handleOpenFile} className="p-1.5 hover:bg-gray-200 rounded text-gray-600 hover:text-gray-900 transition-colors" title={t('components:ScriptEditor.openFile')}>
                             <FolderOpen className="w-4 h-4" />
                         </button>
-                        <button onClick={handleSaveFile} className="p-1.5 hover:bg-gray-200 rounded text-gray-600 hover:text-gray-900 transition-colors" title="Save to File">
+                        <button onClick={handleSaveFile} className="p-1.5 hover:bg-gray-200 rounded text-gray-600 hover:text-gray-900 transition-colors" title={t('components:ScriptEditor.saveToFile')}>
                             <Save className="w-4 h-4" />
                         </button>
                         <div className="h-6 w-[1px] bg-gray-300 mx-1"></div>
-                        <button onClick={handleToggleRun} className={`flex items-center gap-1 px-3 py-1.5 rounded text-xs font-medium transition-colors ${isRunning ? 'bg-red-100 text-red-600 hover:bg-red-200' : 'bg-blue-600 text-white hover:bg-blue-700'}`} title={isRunning ? "Stop Scripts" : "Apply Changes"}>
+                        <button onClick={handleToggleRun} className={`flex items-center gap-1 px-3 py-1.5 rounded text-xs font-medium transition-colors ${isRunning ? 'bg-red-100 text-red-600 hover:bg-red-200' : 'bg-blue-600 text-white hover:bg-blue-700'}`} title={isRunning ? t('components:ScriptEditor.stopScripts') : t('components:ScriptEditor.applyChanges')}>
                             {isRunning ? (
-                                <><X className="w-3.5 h-3.5" /> Stop</>
+                                <><X className="w-3.5 h-3.5" /> {t('components:ScriptEditor.stop')}</>
                             ) : (
-                                <><Play className="w-3.5 h-3.5 fill-current" /> Apply</>
+                                <><Play className="w-3.5 h-3.5 fill-current" /> {t('components:ScriptEditor.apply')}</>
                             )}
                         </button>
                         <button onClick={onClose} className="p-1.5 hover:bg-gray-200 rounded text-gray-500 hover:text-gray-800 transition-colors">
@@ -354,16 +356,16 @@ export function ScriptEditor({ isOpen, onClose }: ScriptEditorProps) {
                         />
                     ) : (
                         <div className="p-6">
-                            <div className="text-gray-700 text-sm mb-2 font-semibold">Command Line to Execute:</div>
+                            <div className="text-gray-700 text-sm mb-2 font-semibold">{t('components:ScriptEditor.commandLineToExecute')}</div>
                             <input
                                 className="w-full bg-white border border-gray-300 rounded p-3 text-gray-900 font-mono text-sm focus:border-blue-500 focus:outline-none placeholder-gray-400 shadow-sm"
-                                placeholder="e.g. python processor.py --arg"
+                                placeholder={t('components:ScriptEditor.placeholderExample')}
                                 value={currentCode}
                                 onChange={e => updateCode(e.target.value)}
                             />
                             <div className="mt-4 text-xs text-gray-500 space-y-2">
-                                <p>Provide the full command line to run. The process will be spawned for each data packet if it terminates, or reused (implementation dependent).</p>
-                                <p><strong>Data Flow:</strong> Serial Data &rarr; Stdin &rarr; External Process &rarr; Stdout &rarr; (Serial/UI)</p>
+                                <p>{t('components:ScriptEditor.externalCommandDescription1')}</p>
+                                <p dangerouslySetInnerHTML={{ __html: t('components:ScriptEditor.externalCommandDescription2') }}></p>
                             </div>
                         </div>
                     )}
@@ -372,13 +374,13 @@ export function ScriptEditor({ isOpen, onClose }: ScriptEditorProps) {
                 {/* Footer / Context Info */}
                 <div className="p-3 text-xs text-gray-600 border-t bg-gray-50 flex flex-col gap-1">
                     {mode === 'js' && activeTab === 'pre_send' && (
-                        <div>Variable <code>data</code> (Array of numbers) contains bytes to send. Modify it in place or return new array.</div>
+                        <div dangerouslySetInnerHTML={{ __html: t('components:ScriptEditor.jsTxHookDescription') }}></div>
                     )}
                     {mode === 'js' && activeTab === 'rx' && (
-                        <div>Variable <code>data</code> (Array of numbers) contains received bytes. Modify it to filter/transform display.</div>
+                        <div dangerouslySetInnerHTML={{ __html: t('components:ScriptEditor.jsRxHookDescription') }}></div>
                     )}
                     {mode === 'external' && (
-                        <div>The updated data should be written to <strong>Stdout</strong>. Binary safe.</div>
+                        <div dangerouslySetInnerHTML={{ __html: t('components:ScriptEditor.externalHookDescription') }}></div>
                     )}
                 </div>
             </div>

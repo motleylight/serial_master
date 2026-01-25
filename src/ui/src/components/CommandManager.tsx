@@ -5,6 +5,7 @@ import { writeTextFile } from '@tauri-apps/plugin-fs';
 import { CommandEditor } from './CommandEditor';
 import { CommandGrid } from './CommandGrid';
 import { convertToRelativeIfPossible } from '../utils/pathUtils';
+import { useI18n } from '../i18n/hooks';
 
 interface CommandManagerProps {
     onSend: (data: Uint8Array | number[]) => void;
@@ -23,6 +24,7 @@ interface CommandManagerProps {
 }
 
 export function CommandManager({ onSend, onLog, connected, filePath, onFilePathChange, content, setContent, onMiniToggle, appendMode, setAppendMode, availableFiles = [], onFileAdded, onFileRemoved }: CommandManagerProps) {
+    const { t } = useI18n();
     const [viewMode, setViewMode] = useState<'editor' | 'grid'>('grid');
     const [wordWrap, setWordWrap] = useState<'on' | 'off'>('off');
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -57,8 +59,8 @@ export function CommandManager({ onSend, onLog, connected, filePath, onFilePathC
     const handleCreateNew = async () => {
         try {
             const path = await save({
-                title: 'Create New Command File',
-                filters: [{ name: 'Markdown File', extensions: ['md'] }],
+                title: t('components:CommandManager.createNewCommandFile'),
+                filters: [{ name: t('components:CommandManager.markdownFile'), extensions: ['md'] }],
                 defaultPath: 'new_commands.md'
             });
 
@@ -81,7 +83,7 @@ export function CommandManager({ onSend, onLog, connected, filePath, onFilePathC
             const selected = await open({
                 multiple: false,
                 filters: [{
-                    name: 'Command Files',
+                    name: t('components:CommandManager.commandFiles'),
                     extensions: ['md', 'txt', 'yaml', 'yml', 'log']
                 }]
             });
@@ -135,16 +137,16 @@ export function CommandManager({ onSend, onLog, connected, filePath, onFilePathC
                 <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/40 relative z-10">
                     <div className="flex flex-col min-w-0 flex-1 mr-2">
                         <div className="flex items-center gap-2 relative" ref={dropdownRef}>
-                            <span className="text-xs font-semibold text-foreground shrink-0 select-none">Commands</span>
+                            <span className="text-xs font-semibold text-foreground shrink-0 select-none">{t('components:CommandManager.title')}</span>
 
                             {/* Dropdown Trigger */}
                             <button
                                 onClick={() => setIsDropdownOpen(!isDropdownOpen)}
                                 className="flex items-center gap-1.5 text-[10px] text-muted-foreground bg-muted/30 hover:bg-muted/60 border border-border/30 hover:border-border/60 rounded px-2 py-0.5 max-w-[220px] transition-all outline-none"
-                                title="Switch Command File"
+                                title={t('components:CommandManager.switchCommandFile')}
                             >
                                 <span className="truncate flex-1 font-medium">
-                                    {filePath ? filePath.split(/[/\\]/).pop() : "Select File..."}
+                                    {filePath ? filePath.split(/[/\\]/).pop() : t('components:CommandManager.selectFile')}
                                 </span>
                                 <ChevronDown className={`w-3 h-3 transition-transform duration-200 ${isDropdownOpen ? 'rotate-180' : ''}`} />
                             </button>
@@ -154,7 +156,7 @@ export function CommandManager({ onSend, onLog, connected, filePath, onFilePathC
                                 <div className="absolute top-full left-0 mt-1 w-64 bg-popover/95 backdrop-blur-sm border border-border rounded-md shadow-lg flex flex-col p-1 z-50 animate-in fade-in zoom-in-95 duration-100 origin-top-left">
                                     <div className="flex flex-col gap-0.5 max-h-[300px] overflow-y-auto custom-scrollbar">
                                         <div className="px-2 py-1 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-                                            Open Files
+                                            {t('components:CommandManager.openFiles')}
                                         </div>
                                         {availableFiles.map(f => (
                                             <div
@@ -176,7 +178,7 @@ export function CommandManager({ onSend, onLog, connected, filePath, onFilePathC
                                                             onFileRemoved(f);
                                                         }}
                                                         className="p-1 rounded hover:bg-red-100 hover:text-red-500 text-muted-foreground/30 opacity-0 group-hover:opacity-100 transition-all"
-                                                        title="Close File"
+                                                        title={t('components:CommandManager.closeFile')}
                                                     >
                                                         <X className="w-3 h-3" />
                                                     </button>
@@ -185,7 +187,7 @@ export function CommandManager({ onSend, onLog, connected, filePath, onFilePathC
                                             </div>
                                         ))}
                                         {availableFiles.length === 0 && (
-                                            <div className="px-2 py-1 text-xs text-muted-foreground italic">No open files</div>
+                                            <div className="px-2 py-1 text-xs text-muted-foreground italic">{t('components:CommandManager.noOpenFiles')}</div>
                                         )}
                                     </div>
 
@@ -199,7 +201,7 @@ export function CommandManager({ onSend, onLog, connected, filePath, onFilePathC
                                         className="flex items-center gap-2 px-2 py-1.5 rounded-sm text-xs hover:bg-accent text-foreground transition-colors text-left"
                                     >
                                         <FolderOpen className="w-3.5 h-3.5 text-blue-500" />
-                                        <span>Open File...</span>
+                                        <span>{t('components:CommandManager.openFile')}</span>
                                     </button>
                                     <button
                                         onClick={() => {
@@ -209,7 +211,7 @@ export function CommandManager({ onSend, onLog, connected, filePath, onFilePathC
                                         className="flex items-center gap-2 px-2 py-1.5 rounded-sm text-xs hover:bg-accent text-foreground transition-colors text-left"
                                     >
                                         <Plus className="w-3.5 h-3.5 text-green-500" />
-                                        <span>New Blank File...</span>
+                                        <span>{t('components:CommandManager.newBlankFile')}</span>
                                     </button>
                                 </div>
                             )}
@@ -218,14 +220,14 @@ export function CommandManager({ onSend, onLog, connected, filePath, onFilePathC
 
                     <div className="flex gap-0.5 shrink-0">
                         {/* Short access to Save As (User request 3 calls for Save As logic for Save) */}
-                        <button onClick={handleSaveAs} className="p-1 hover:bg-accent/50 rounded border border-transparent hover:border-border text-muted-foreground hover:text-foreground transition-colors" title="Save As...">
+                        <button onClick={handleSaveAs} className="p-1 hover:bg-accent/50 rounded border border-transparent hover:border-border text-muted-foreground hover:text-foreground transition-colors" title={t('components:CommandManager.saveAs')}>
                             <Save className="w-3.5 h-3.5" />
                         </button>
                         {onMiniToggle && (
                             <button
                                 onClick={onMiniToggle}
                                 className="p-1 rounded border transition-colors ml-1 hover:bg-accent/50 border-transparent hover:border-border text-muted-foreground hover:text-foreground"
-                                title="Minimize to Banner Mode"
+                                title={t('components:CommandManager.minimizeToBannerMode')}
                             >
                                 <Minimize2 className="w-3.5 h-3.5" />
                             </button>
@@ -240,18 +242,18 @@ export function CommandManager({ onSend, onLog, connected, filePath, onFilePathC
                         <button
                             onClick={() => setViewMode('grid')}
                             className={`px-2 py-0.5 rounded-[3px] text-[10px] flex items-center gap-1.5 transition-all ${viewMode === 'grid' ? 'bg-white shadow text-primary font-medium' : 'text-muted-foreground hover:text-foreground hover:bg-black/5'}`}
-                            title="Grid View"
+                            title={t('components:CommandManager.gridView')}
                         >
                             <LayoutGrid className="w-3 h-3" />
-                            Grid
+                            {t('components:CommandManager.grid')}
                         </button>
                         <button
                             onClick={() => setViewMode('editor')}
                             className={`px-2 py-0.5 rounded-[3px] text-[10px] flex items-center gap-1.5 transition-all ${viewMode === 'editor' ? 'bg-white shadow text-primary font-medium' : 'text-muted-foreground hover:text-foreground hover:bg-black/5'}`}
-                            title="Editor View"
+                            title={t('components:CommandManager.editorView')}
                         >
                             <FileText className="w-3 h-3" />
-                            Editor
+                            {t('components:CommandManager.editor')}
                         </button>
                     </div>
 
@@ -261,7 +263,7 @@ export function CommandManager({ onSend, onLog, connected, filePath, onFilePathC
                         <button
                             onClick={() => setWordWrap(w => w === 'on' ? 'off' : 'on')}
                             className={`p-1 rounded border transition-colors ${wordWrap === 'on' ? 'bg-primary/10 border-primary/20 text-primary' : 'border-transparent text-muted-foreground hover:bg-accent hover:text-foreground'}`}
-                            title="Toggle Word Wrap"
+                            title={t('components:CommandManager.toggleWordWrap')}
                         >
                             <WrapText className="w-3.5 h-3.5" />
                         </button>
@@ -270,12 +272,12 @@ export function CommandManager({ onSend, onLog, connected, filePath, onFilePathC
 
                         {/* Line Ending Config */}
                         <div className="flex items-center gap-1.5 bg-background border border-border/60 rounded px-1.5 py-0.5 shadow-sm">
-                            <span className="text-[9px] font-semibold text-muted-foreground uppercase tracking-wider">End:</span>
+                            <span className="text-[9px] font-semibold text-muted-foreground uppercase tracking-wider">{t('components:CommandManager.end')}</span>
                             <select
                                 value={appendMode}
                                 onChange={(e) => setAppendMode(e.target.value as any)}
                                 className="h-4 text-[10px] bg-transparent border-none text-foreground focus:ring-0 cursor-pointer p-0 font-mono w-[52px] outline-none"
-                                title="Line Ending to append automatically"
+                                title={t('components:CommandManager.lineEndingToAppend')}
                             >
                                 <option value="None">None</option>
                                 <option value="LF">LF</option>

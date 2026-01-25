@@ -1,0 +1,14 @@
+{
+  "tooltips": {
+    "restoreSidebar": "Restore Sidebar",
+    "switchCommandFile": "Switch command file ({{fileName}})",
+    "stopScript": "Stop Script",
+    "expandSidebar": "Expand Sidebar"
+  },
+  "buttons": {
+    "stop": "Stop"
+  },
+  "errors": {
+    "invalidHexString": "Invalid hex string"
+  }
+}

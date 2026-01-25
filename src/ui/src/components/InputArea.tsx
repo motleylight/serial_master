@@ -2,6 +2,7 @@ import { useState, KeyboardEvent } from 'react';
 import { Send } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { HexSwitch } from './ui/HexSwitch';
+import { useI18n } from '../i18n/hooks';
 
 interface InputAreaProps {
     onSend: (data: Uint8Array | number[]) => void;
@@ -9,6 +10,7 @@ interface InputAreaProps {
 }
 
 export function InputArea({ onSend, connected }: InputAreaProps) {
+    const { t } = useI18n();
     const [input, setInput] = useState('');
     const [isHex, setIsHex] = useState(false);
     const [appendMode, setAppendMode] = useState<'None' | 'CR' | 'LF' | 'CRLF'>('None');
@@ -37,7 +39,7 @@ export function InputArea({ onSend, connected }: InputAreaProps) {
                 const cleanHex = input.replace(/[^0-9A-Fa-f]/g, '');
                 if (cleanHex.length % 2 !== 0) {
                     // TODO: Show error in UI
-                    console.error("Invalid Hex String");
+                    console.error(t('components:InputArea.invalidHexError'));
                     return;
                 }
                 const bytes = new Uint8Array(cleanHex.length / 2);
@@ -97,16 +99,16 @@ export function InputArea({ onSend, connected }: InputAreaProps) {
 
                 <div className="h-3 w-[1px] bg-border mx-1" />
 
-                <span className="text-muted-foreground mr-1">Line End:</span>
+                <span className="text-muted-foreground mr-1">{t('components:InputArea.lineEndLabel')}</span>
                 <select
                     value={appendMode}
                     onChange={(e) => setAppendMode(e.target.value as any)}
                     className="h-6 rounded border border-input text-xs px-1 focus:outline-none focus:ring-1 focus:ring-primary"
                 >
-                    <option value="None">None</option>
-                    <option value="LF">\n (LF)</option>
-                    <option value="CR">\r (CR)</option>
-                    <option value="CRLF">\r\n (CRLF)</option>
+                    <option value="None">{t('components:InputArea.optionNone')}</option>
+                    <option value="LF">{t('components:InputArea.optionLF')}</option>
+                    <option value="CR">{t('components:InputArea.optionCR')}</option>
+                    <option value="CRLF">{t('components:InputArea.optionCRLF')}</option>
                 </select>
             </div>
 
@@ -117,7 +119,7 @@ export function InputArea({ onSend, connected }: InputAreaProps) {
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
                         onKeyDown={handleKeyDown}
-                        placeholder={isHex ? "Enter Hex (e.g. AA BB CC)" : "Enter text to send..."}
+                        placeholder={isHex ? t('components:InputArea.placeholderHex') : t('components:InputArea.placeholderText')}
                         className={cn(
                             "w-full h-9 px-3 py-1 text-sm border border-input rounded shadow-sm focus:outline-none focus:ring-1 focus:ring-primary font-mono",
                         )}
@@ -128,7 +130,7 @@ export function InputArea({ onSend, connected }: InputAreaProps) {
                     disabled={!connected || !input}
                     className="h-9 px-4 bg-primary text-primary-foreground rounded shadow hover:bg-primary/90 disabled:opacity-50 flex items-center gap-2 font-medium text-sm transition-colors"
                 >
-                    Send <Send className="w-3.5 h-3.5" />
+{t('components:InputArea.sendButton')} <Send className="w-3.5 h-3.5" />
                 </button>
             </div>
         </div>

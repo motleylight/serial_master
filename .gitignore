@@ -26,3 +26,7 @@ env/
 
 # OS
 Thumbs.db
+
+.claude/settings.local.json
+nul
+nul 

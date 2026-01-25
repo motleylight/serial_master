@@ -3,6 +3,7 @@ import { useState, useRef, useEffect } from "react";
 import { ChevronDown, Check } from "lucide-react"; // Make sure to import these in ControlPanel too or just copy this whole component
 import { cn } from "../../lib/utils";
 import { SerialPortInfo } from "../../services/ipc";
+import { useI18n } from "../../i18n/hooks";
 
 interface PortSelectProps {
     value: string;
@@ -11,6 +12,7 @@ interface PortSelectProps {
 }
 
 export function PortSelect({ value, onChange, ports }: PortSelectProps) {
+    const { t } = useI18n();
     const [isOpen, setIsOpen] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
     const [search, setSearch] = useState("");
@@ -74,7 +76,7 @@ export function PortSelect({ value, onChange, ports }: PortSelectProps) {
                 className="h-7 w-20 flex items-center justify-between rounded border border-input bg-background px-2 text-xs outline-none hover:bg-accent/50"
                 title={selectedPort?.product_name || value}
             >
-                <span className="truncate">{value || "Select"}</span>
+                <span className="truncate">{value || (t('select') as string)}</span>
                 <ChevronDown className="h-3 w-3 opacity-50" />
             </button>
 
@@ -88,7 +90,7 @@ export function PortSelect({ value, onChange, ports }: PortSelectProps) {
                         <input
                             ref={inputRef}
                             type="text"
-                            placeholder="Search ports..."
+                            placeholder={t('searchPorts') as string}
                             className="w-full h-6 px-2 text-xs bg-muted/20 border border-input rounded focus:outline-none focus:ring-1 focus:ring-primary"
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
@@ -98,7 +100,7 @@ export function PortSelect({ value, onChange, ports }: PortSelectProps) {
 
                     <div className="overflow-auto p-1 flex-1">
                         {filteredPorts.length === 0 ? (
-                            <div className="px-2 py-1.5 text-xs text-muted-foreground">No ports found</div>
+                            <div className="px-2 py-1.5 text-xs text-muted-foreground">{t('noPortsFound') as string}</div>
                         ) : (
                             filteredPorts.map((port) => (
                                 <button
