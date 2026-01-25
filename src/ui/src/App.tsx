@@ -74,7 +74,7 @@ function App() {
   const activePort = activePortId ? ports[activePortId] : null;
 
   // Load and Parse Commands File
-  const { content: commandContent, setContent: setCommandContent, parsedCommands } = useCommandFile(config.files.commands);
+  const { content: commandContent, setContent: setCommandContent, parsedCommands } = useCommandFile(config.files.commands.path);
 
   // Extract command strings for autocomplete (exclude scripts for now or include them?)
   // SplitView expects string[].
@@ -560,6 +560,14 @@ function App() {
                     console.error("Auto-connect failed:", e);
                   });
                 }}
+                availableFiles={config.files.commands.list}
+                filePath={config.files.commands.path}
+                onFileChange={(path) => updateFilesConfig({
+                  commands: {
+                    ...config.files.commands,
+                    path
+                  }
+                })}
               />
             ) : (
               // Focus Mode (Standard View)
@@ -670,6 +678,16 @@ function App() {
                             onClose={!uiConfig.sidebarVisible ? () => {
                               updateUiConfig({ sidebarVisible: true });
                             } : undefined}
+
+                            // File Switching
+                            filePath={config.files.commands.path}
+                            availableFiles={config.files.commands.list}
+                            onFileChange={(path) => updateFilesConfig({
+                              commands: {
+                                ...config.files.commands,
+                                path
+                              }
+                            })}
                           />
                         </div>
                       </div>
@@ -747,8 +765,13 @@ function App() {
                         onSend={handleSend}
                         onLog={(msg) => activePortId && addSystemLog(activePortId, msg, 'SYS')}
                         connected={connected}
-                        filePath={config.files.commands}
-                        onFilePathChange={(path) => updateFilesConfig({ commands: path })}
+                        filePath={config.files.commands.path}
+                        onFilePathChange={(path) => updateFilesConfig({
+                          commands: {
+                            ...config.files.commands,
+                            path
+                          }
+                        })}
                         content={commandContent}
                         setContent={setCommandContent}
 
@@ -761,6 +784,41 @@ function App() {
                         }}
                         appendMode={uiConfig.commandAppendMode}
                         setAppendMode={(mode) => updateUiConfig({ commandAppendMode: mode })}
+
+                        availableFiles={config.files.commands.list}
+                        onFileAdded={(path) => {
+                          const list = config.files.commands.list || [];
+                          if (!list.includes(path)) {
+                            updateFilesConfig({
+                              commands: {
+                                path,
+                                list: [...list, path]
+                              }
+                            });
+                          } else {
+                            updateFilesConfig({
+                              commands: {
+                                ...config.files.commands,
+                                path
+                              }
+                            });
+                          }
+                        }}
+                        onFileRemoved={(path) => {
+                          const list = config.files.commands.list || [];
+                          const newList = list.filter(p => p !== path);
+                          // If we removed the current path, switch to the first available, or empty string if none
+                          let newPath = config.files.commands.path;
+                          if (path === newPath) {
+                            newPath = newList.length > 0 ? newList[0] : '';
+                          }
+                          updateFilesConfig({
+                            commands: {
+                              path: newPath,
+                              list: newList
+                            }
+                          });
+                        }}
                       />
                     </div>
                   </div>

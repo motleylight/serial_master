@@ -23,6 +23,11 @@ interface SplitViewProps {
     // Callback to create and connect a new port
     onOpenPort?: (portName: string) => void;
     onLog?: (portId: string, msg: string, type: 'SYS' | 'ERR') => void;
+
+    // Command File Props
+    availableFiles?: string[];
+    filePath?: string;
+    onFileChange?: (path: string) => void;
 }
 
 interface SplitPaneState {
@@ -47,7 +52,10 @@ export function SplitView({
     appendMode = 'None',
     inputHistory = [],
     onOpenPort,
-    onLog
+    onLog,
+    availableFiles,
+    filePath,
+    onFileChange
 }: SplitViewProps) {
     const openPortIds = Object.keys(ports);
 
@@ -285,6 +293,9 @@ export function SplitView({
                                             connected={port.connected}
                                             appendMode={appendMode}
                                             setContent={setContent}
+                                            availableFiles={availableFiles}
+                                            filePath={filePath}
+                                            onFileChange={onFileChange}
                                         />
                                     </div>
                                 </div>

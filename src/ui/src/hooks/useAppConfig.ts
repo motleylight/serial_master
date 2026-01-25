@@ -53,8 +53,13 @@ export interface UiConfig {
     commandAppendMode: 'None' | 'CR' | 'LF' | 'CRLF';
 }
 
+export interface CommandFilesConfig {
+    path: string;
+    list: string[];
+}
+
 export interface FilesConfig {
-    commands: string;
+    commands: CommandFilesConfig;
 }
 
 export type LayoutMode = 'dashboard' | 'focus' | 'split';
@@ -117,7 +122,10 @@ const DEFAULT_CONFIG: AppConfig = {
         commandAppendMode: 'CRLF'
     },
     files: {
-        commands: 'commands.md' // Default relative path
+        commands: {
+            path: 'commands.md', // Default relative path
+            list: ['commands.md']
+        }
     },
     scripts: {
         tx: { type: null, js: '', external: '' },
@@ -166,6 +174,39 @@ export function useAppConfig() {
                         };
 
                         setConfig(prev => {
+                            // MIGRATION: Convert legacy files config to new unified structure
+                            let newFilesConfig: FilesConfig = { ...prev.files };
+
+                            if (parsed.files) {
+                                // 1. Legacy: files.commands = string (active path)
+                                // 2. Intermediate: files.commandFiles = string[] (list)
+                                // 3. New: files.commands = { path: string, list: string[] }
+
+                                const pFiles = parsed.files;
+
+                                // Detect if parsed files.commands is string (Legacy)
+                                if (typeof pFiles.commands === 'string') {
+                                    const activePath = pFiles.commands;
+                                    // Use intermediate list if exists, else init with active
+                                    const legacyList = Array.isArray(pFiles.commandFiles) ? pFiles.commandFiles : [activePath];
+
+                                    // Ensure active is in list
+                                    const finalList = legacyList.includes(activePath) ? legacyList : [...legacyList, activePath];
+
+                                    newFilesConfig.commands = {
+                                        path: activePath,
+                                        list: finalList
+                                    };
+                                }
+                                // Detect New Structure
+                                else if (typeof pFiles.commands === 'object' && pFiles.commands.path) {
+                                    newFilesConfig.commands = {
+                                        ...pFiles.commands,
+                                        list: Array.isArray(pFiles.commands.list) ? pFiles.commands.list : [pFiles.commands.path]
+                                    };
+                                }
+                            }
+
                             const merged = {
                                 ...prev,
                                 ...parsed,
@@ -173,7 +214,7 @@ export function useAppConfig() {
                                 terminal: { ...prev.terminal, ...parsed.terminal },
                                 send: { ...prev.send, ...parsed.send },
                                 ui: { ...prev.ui, ...parsed.ui },
-                                files: { ...prev.files, ...parsed.files },
+                                files: newFilesConfig,
                                 scripts: { ...prev.scripts, ...parsed.scripts },
                                 layout: {
                                     ...prev.layout,
@@ -185,6 +226,7 @@ export function useAppConfig() {
                             };
                             return merged;
                         });
+
                     }
                 }
             } catch (err) {

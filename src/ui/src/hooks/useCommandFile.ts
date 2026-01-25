@@ -33,6 +33,12 @@ export function useCommandFile(filePath: string) {
                         if (await exists(filePath, { baseDir: BaseDirectory.AppConfig })) {
                             fileContent = await readTextFileWithEncoding(filePath, { baseDir: BaseDirectory.AppConfig });
                         } else {
+                            // Valid default file path but missing -> Create it
+                            try {
+                                await writeTextFile(filePath, '', { baseDir: BaseDirectory.AppConfig });
+                            } catch (e) {
+                                console.warn('Failed to auto-create default command file:', e);
+                            }
                             setContent('');
                             setLoaded(true);
                             return;
