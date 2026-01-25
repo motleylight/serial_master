@@ -1,4 +1,4 @@
-import { Component, ErrorInfo, ReactNode } from 'react';
+
 import { Layout } from './components/Layout';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { PhysicalSize } from '@tauri-apps/api/dpi';
@@ -17,43 +17,15 @@ import { useSerialStore } from './store/serialStore';
 import { PortSidebar } from './components/PortSidebar';
 import { DashboardView } from './components/DashboardView';
 import { SplitView } from './components/SplitView';
-import { ConnectionDialog } from './components/ConnectionDialog';
 import { useCommandFile } from './hooks/useCommandFile';
 import { CommandMini } from './components/CommandMini';
 
-class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean, error: Error | null }> {
-  constructor(props: { children: ReactNode }) {
-    super(props);
-    this.state = { hasError: false, error: null };
-  }
 
-  static getDerivedStateFromError(error: Error) {
-    return { hasError: true, error };
-  }
-
-  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error("Uncaught error:", error, errorInfo);
-  }
-
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="p-4 text-red-500">
-          <h1>Something went wrong.</h1>
-          <pre>{this.state.error?.toString()}</pre>
-          <pre>{this.state.error?.stack}</pre>
-        </div>
-      );
-    }
-
-    return this.props.children;
-  }
-}
 
 const BATCH_UPDATE_INTERVAL = 100; // ms
 
 function App() {
-  const { config, updateSerialConfig, updateTerminalConfig, updateSendConfig, updateUiConfig, updateFilesConfig, updateScriptConfig, updateLayoutConfig, loaded } = useAppConfig();
+  const { config, updateSerialConfig, updateTerminalConfig, updateSendConfig, updateUiConfig, updateFilesConfig, updateScriptConfig, updateLayoutConfig, getPanesForMode, loaded } = useAppConfig();
   const serialConfig = config.serial;
   const uiConfig = config.ui;
   const layoutMode = config.layout.mode;
@@ -210,13 +182,19 @@ function App() {
 
   const [showScriptEditor, setShowScriptEditor] = useState(false);
   const [showPortSharing, setShowPortSharing] = useState(false);
-  const [showAddDialog, setShowAddDialog] = useState(false);
   const [commandMiniCollapsed, setCommandMiniCollapsed] = useState(false);
 
   // Buffer for batch updates - Map<portId, LogData[]>
   const logBufferRef = useRef<Map<string, LogData[]>>(new Map());
   const batchTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const logIdCounterRef = useRef(0);
+  // Ref to track latest ports state for SerialService.listen callback
+  const portsRef = useRef(ports);
+
+  // Sync ports to ref for SerialService.listen callback
+  useEffect(() => {
+    portsRef.current = ports;
+  }, [ports]);
 
   // Sync Script Config <-> Script Service
   useEffect(() => {
@@ -262,6 +240,12 @@ function App() {
         const portId = context?.portId;
         if (!portId) return;
 
+        // 检查端口是否连接，防止断开连接后处理残留数据
+        const port = portsRef.current[portId];
+        if (!port || !port.connected) {
+          return;
+        }
+
         const blocks: any[] = payload;
         const newEntries: LogData[] = blocks.map(b => ({
           id: ++logIdCounterRef.current,
@@ -296,6 +280,12 @@ function App() {
     batchTimerRef.current = setInterval(flushLogBuffer, BATCH_UPDATE_INTERVAL);
 
     const unlisten = SerialService.listen((portId, data) => {
+      // 只处理已连接端口的数据，防止断开连接后的残留数据被处理
+      const port = portsRef.current[portId];
+      if (!port || !port.connected) {
+        return;
+      }
+
       const processed = ScriptService.runRxHook(data);
       if (processed.length === 0) return;
 
@@ -321,7 +311,7 @@ function App() {
 
   const addSystemLog = (portId: string, msg: string, type: 'SYS' | 'ERR') => {
     const newEntry: LogData = {
-      id: Date.now() + Math.random(),
+      id: ++logIdCounterRef.current,
       timestamp: Date.now(),
       type,
       data: msg
@@ -348,18 +338,49 @@ function App() {
       }
       setActivePortId(targetPortId);
 
+      // 清理该端口的缓冲区，防止上次连接的残留数据出现在连接消息之前
+      if (logBufferRef.current.has(targetPortId)) {
+        logBufferRef.current.delete(targetPortId);
+      }
+
       const isConnected = ports[targetPortId]?.connected;
 
       if (isConnected) {
         await SerialService.disconnect(targetPortId);
+        // Wait for in-flight events and flush buffer before adding disconnect message
+        await new Promise(resolve => setTimeout(resolve, 200));
+        flushLogBuffer();
+        // 额外等待和刷新，确保所有残留数据处理完成
+        await new Promise(resolve => setTimeout(resolve, 50));
         flushLogBuffer();
         setConnected(targetPortId, false);
+
+        // Add disconnect message atomically using addLogs to ensure proper ordering
+        const disconnectLog: LogData = {
+          id: ++logIdCounterRef.current,
+          timestamp: Date.now(),
+          type: 'SYS',
+          data: "Disconnected"
+        };
+        addLogs(targetPortId, [disconnectLog]);
+
+        // 断开后清理该端口的缓冲区
+        if (logBufferRef.current.has(targetPortId)) {
+          logBufferRef.current.delete(targetPortId);
+        }
       }
+
 
       await SerialService.connect(configToUse);
       setConnected(targetPortId, true);
       updateTerminalConfig({ autoScroll: true });
+
+      // Add connection message immediately to buffer
       addSystemLog(targetPortId, `Connected to ${configToUse.port_name} at ${configToUse.baud_rate}`, 'SYS');
+      // 立即刷新缓冲区，确保连接消息先显示
+      flushLogBuffer();
+      // 短暂延迟后再允许数据接收
+      await new Promise(resolve => setTimeout(resolve, 50));
     } catch (e: any) {
       console.error(e);
       addSystemLog(targetPortId, `Connection failed: ${e.toString()}`, 'ERR');
@@ -373,7 +394,10 @@ function App() {
       await SerialService.disconnect(activePortId);
       setConnected(activePortId, false);
 
-      await new Promise(resolve => setTimeout(resolve, 150));
+      await new Promise(resolve => setTimeout(resolve, 200));
+      flushLogBuffer();
+      // 额外等待和刷新，确保所有残留数据处理完成
+      await new Promise(resolve => setTimeout(resolve, 50));
       flushLogBuffer();
 
       const disconnectLog: LogData = {
@@ -383,6 +407,11 @@ function App() {
         data: "Disconnected"
       };
       addLogs(activePortId, [disconnectLog]);
+
+      // 断开后清理该端口的缓冲区
+      if (logBufferRef.current.has(activePortId)) {
+        logBufferRef.current.delete(activePortId);
+      }
 
       setTimeout(() => {
         updateTerminalConfig({ autoScroll: false });
@@ -416,6 +445,10 @@ function App() {
       // Auto-cleanup unused ports: If previous port was not connected, remove it
       if (ports[prevPortId] && !ports[prevPortId].connected) {
         removePort(prevPortId);
+        // 清理已移除端口的缓冲区
+        if (logBufferRef.current.has(prevPortId)) {
+          logBufferRef.current.delete(prevPortId);
+        }
       }
       return;
     }
@@ -453,7 +486,7 @@ function App() {
       await SerialService.send(portId, processedData);
 
       addLogs(portId, [{
-        id: Date.now() + Math.random(),
+        id: ++logIdCounterRef.current,
         timestamp: Date.now(),
         type: 'TX',
         data: processedData
@@ -473,12 +506,29 @@ function App() {
     if (activePortId) clearLogs(activePortId);
   }, [activePortId, clearLogs]);
 
-  const setLayoutMode = useCallback((mode: 'dashboard' | 'focus' | 'split') => {
+  const setLayoutMode = useCallback((mode: 'dashboard' | 'focus' | 'split1x2' | 'split2x2') => {
     updateLayoutConfig({ mode });
   }, [updateLayoutConfig]);
 
   const handleAddPort = () => {
-    setShowAddDialog(true);
+    // 生成唯一端口名（如COM1, COM2...）
+    const portNames = Object.keys(ports);
+    let portNumber = 1;
+    while (portNames.includes(`COM${portNumber}`)) {
+      portNumber++;
+    }
+    const newPortName = `COM${portNumber}`;
+
+    // 使用默认配置
+    const newConfig = {
+      ...serialConfig, // 来自useAppConfig的全局串口配置
+      port_name: newPortName
+    };
+
+    // 创建串口
+    initPort(newConfig);
+    setActivePortId(newPortName);
+    setLayoutMode('focus');
   };
 
   if (!loaded) {
@@ -496,353 +546,359 @@ function App() {
   const connected = activePort?.connected || false;
 
   return (
-    <ErrorBoundary>
-      <Layout>
-        <div className="flex flex-row h-full overflow-hidden">
-          {/* Navigation Sidebar */}
-          <PortSidebar
-            ports={ports}
-            activePortId={activePortId}
-            onSelectPort={(id) => {
-              setActivePortId(id);
-              setLayoutMode('focus');
-            }}
-            layoutMode={layoutMode}
-            onChangeLayout={setLayoutMode}
-            onAddPort={handleAddPort}
-          />
 
-          {/* Main Content Area */}
-          <div className="flex-1 flex flex-col min-w-0 bg-background h-full overflow-hidden relative">
+    <Layout>
+      <div className="flex flex-row h-full overflow-hidden">
+        {/* Navigation Sidebar */}
+        <PortSidebar
+          ports={ports}
+          activePortId={activePortId}
+          onSelectPort={(id) => {
+            setActivePortId(id);
+            setLayoutMode('focus');
+          }}
+          layoutMode={layoutMode}
+          onChangeLayout={setLayoutMode}
+          onAddPort={handleAddPort}
+        />
 
-            {layoutMode === 'dashboard' ? (
-              <DashboardView
-                ports={ports}
-                onSelectPort={(id) => {
-                  setActivePortId(id);
-                  setLayoutMode('focus');
-                }}
-                onAddPort={handleAddPort}
-                onRemovePort={async (id) => {
-                  if (ports[id]?.connected) {
-                    try {
-                      await SerialService.disconnect(id);
-                      setConnected(id, false);
-                    } catch (e) {
-                      console.error("Failed to disconnect before removing", e);
-                    }
+        {/* Main Content Area */}
+        <div className="flex-1 flex flex-col min-w-0 bg-background h-full overflow-hidden relative">
+
+          {layoutMode === 'dashboard' ? (
+            <DashboardView
+              ports={ports}
+              onSelectPort={(id) => {
+                setActivePortId(id);
+                setLayoutMode('focus');
+              }}
+              onAddPort={handleAddPort}
+              onRemovePort={async (id) => {
+                if (ports[id]?.connected) {
+                  try {
+                    await SerialService.disconnect(id);
+                    setConnected(id, false);
+                  } catch (e) {
+                    console.error("Failed to disconnect before removing", e);
                   }
-                  removePort(id);
-                }}
-              />
-            ) : layoutMode === 'split' ? (
-              <SplitView
-                ports={ports}
-                globalConfig={config.terminal}
-                onClearLogs={clearLogs}
-                savedPanes={config.layout.splitPanes}
-                onPanesChange={(panes) => updateLayoutConfig({ splitPanes: panes })}
-                inputHistory={uiConfig.inputHistory || []}
-                commands={commandStrings}
-                commandContent={commandContent}
-                setContent={setCommandContent}
-                appendMode={config.send.appendMode}
-                onSend={handleSendToPort}
-                onLog={addSystemLog}
-                onOpenPort={(portName) => {
-                  // Create port entry and auto-connect
-                  const newConfig = { ...serialConfig, port_name: portName };
-                  initPort(newConfig);
-                  // Auto-connect
-                  SerialService.connect(newConfig).then(() => {
-                    setConnected(portName, true);
-                  }).catch((e) => {
-                    console.error("Auto-connect failed:", e);
-                  });
-                }}
-                availableFiles={config.files.commands.list}
-                filePath={config.files.commands.path}
-                onFileChange={(path) => updateFilesConfig({
-                  commands: {
-                    ...config.files.commands,
-                    path
-                  }
-                })}
-              />
-            ) : (
-              // Focus Mode (Standard View)
-              <div className="flex flex-col h-full overflow-hidden relative">
-                <div className="flex-1 flex min-h-0 relative">
+                }
+                removePort(id);
+                // 清理已移除端口的缓冲区
+                if (logBufferRef.current.has(id)) {
+                  logBufferRef.current.delete(id);
+                }
+              }}
+            />
+          ) : (layoutMode === 'split1x2' || layoutMode === 'split2x2') ? (
+            <SplitView
+              ports={ports}
+              globalConfig={config.terminal}
+              onClearLogs={clearLogs}
+              savedPanes={getPanesForMode(config.layout, layoutMode)}
+              onPanesChange={(panes) => updateLayoutConfig({ splitPanes: panes })}
+              layoutMode={layoutMode}
+              inputHistory={uiConfig.inputHistory || []}
+              commands={commandStrings}
+              commandContent={commandContent}
+              setContent={setCommandContent}
+              appendMode={config.send.appendMode}
+              onSend={handleSendToPort}
+              onLog={addSystemLog}
+              onOpenPort={(portName) => {
+                // Create port entry and auto-connect
+                const newConfig = { ...serialConfig, port_name: portName };
+                initPort(newConfig);
+                // Auto-connect
+                SerialService.connect(newConfig).then(() => {
+                  setConnected(portName, true);
+                }).catch((e) => {
+                  console.error("Auto-connect failed:", e);
+                });
+              }}
+              availableFiles={config.files.commands.list}
+              filePath={config.files.commands.path}
+              onFileChange={(path) => updateFilesConfig({
+                commands: {
+                  ...config.files.commands,
+                  path
+                }
+              })}
+            />
+          ) : (
+            // Focus Mode (Standard View)
+            <div className="flex flex-col h-full overflow-hidden relative">
+              <div className="flex-1 flex min-h-0 relative">
 
-                  <div className="flex-1 flex flex-col min-w-0" ref={mainContentRef}>
-                    <div className="flex-1 min-h-0 relative">
-                      <div className="absolute inset-0 p-2 pb-0">
-                        <div className="h-full border border-border/40 rounded-md overflow-hidden shadow-inner bg-white relative">
-                          {activePortId ? (
-                            <TerminalContainer
-                              logs={logs}
-                              setLogs={(newLogs) => {
-                                if (activePortId && newLogs) {
-                                  clearLogs(activePortId);
-                                  addLogs(activePortId, newLogs);
-                                }
-                              }}
-                              onClear={handleClear}
-                              config={config.terminal}
-                              onConfigChange={updateTerminalConfig}
-                            />
-                          ) : (
-                            <div className="flex items-center justify-center h-full text-muted-foreground bg-muted/10 flex-col gap-2">
-                              <span>Select a Port from Sidebar</span>
-                              <button onClick={() => setLayoutMode('dashboard')} className="text-primary hover:underline text-sm">
-                                Go to Dashboard
-                              </button>
-                            </div>
-                          )}
-
-
-                        </div>
-                      </div>
-                    </div>
-
-
-
-                    {/* Mini Command Bar - Banner Style with Collapsible Logic */}
-                    {activePortId && (
-                      <div className="px-2 pb-1 transition-all duration-300 ease-in-out relative group/mini">
-                        {/* Resize Handle - Top of Mini */}
-                        {!commandMiniCollapsed && (
-                          <div
-                            className="absolute top-0 left-0 right-0 h-1 z-30 cursor-ns-resize hover:bg-primary/50"
-                            onPointerDown={(e) => {
-                              e.preventDefault();
-                              const handle = e.currentTarget;
-                              handle.setPointerCapture(e.pointerId);
-
-                              const startY = e.clientY;
-                              const startHeight = uiConfig.commandMiniHeight || 120;
-                              // Get the content container (sibling) to update directly
-                              const container = e.currentTarget.nextElementSibling as HTMLElement;
-
-                              const handlePointerMove = (moveEvent: PointerEvent) => {
-                                const delta = startY - moveEvent.clientY;
-                                const newHeight = Math.max(35, Math.min(600, startHeight + delta));
-
-                                if (container) {
-                                  // Disable transition for instant resizing
-                                  container.style.transition = 'none';
-                                  container.style.maxHeight = `${newHeight}px`;
-                                }
-                              };
-
-                              const handlePointerUp = (upEvent: PointerEvent) => {
-                                handle.releasePointerCapture(upEvent.pointerId);
-                                handle.removeEventListener('pointermove', handlePointerMove as any);
-                                handle.removeEventListener('pointerup', handlePointerUp as any);
-
-                                document.body.style.cursor = '';
-                                document.body.style.userSelect = '';
-
-                                if (container) {
-                                  container.style.transition = '';
-                                }
-
-                                const delta = startY - upEvent.clientY;
-                                const finalHeight = Math.max(35, Math.min(600, startHeight + delta));
-                                updateUiConfig({ commandMiniHeight: finalHeight });
-                              };
-
-                              handle.addEventListener('pointermove', handlePointerMove as any);
-                              handle.addEventListener('pointerup', handlePointerUp as any);
-
-                              document.body.style.cursor = 'ns-resize';
-                              document.body.style.userSelect = 'none';
+                <div className="flex-1 flex flex-col min-w-0" ref={mainContentRef}>
+                  <div className="flex-1 min-h-0 relative">
+                    <div className="absolute inset-0 p-2 pb-0">
+                      <div className="h-full border border-border/40 rounded-md overflow-hidden shadow-inner bg-white relative">
+                        {activePortId ? (
+                          <TerminalContainer
+                            logs={logs}
+                            setLogs={(newLogs) => {
+                              if (activePortId && newLogs) {
+                                clearLogs(activePortId);
+                                addLogs(activePortId, newLogs);
+                              }
                             }}
+                            onClear={handleClear}
+                            config={config.terminal}
+                            onConfigChange={updateTerminalConfig}
                           />
+                        ) : (
+                          <div className="flex items-center justify-center h-full text-muted-foreground bg-muted/10 flex-col gap-2">
+                            <span>Select a Port from Sidebar</span>
+                            <button onClick={() => setLayoutMode('dashboard')} className="text-primary hover:underline text-sm">
+                              Go to Dashboard
+                            </button>
+                          </div>
                         )}
 
-                        <div
-                          style={{ maxHeight: commandMiniCollapsed ? 0 : (uiConfig.commandMiniHeight || 120) }}
-                          className={cn(
-                            "overflow-hidden transition-all duration-300 ease-in-out origin-bottom",
-                            commandMiniCollapsed ? "opacity-0 scale-y-95" : "opacity-100 scale-y-100"
-                          )}
-                        >
-                          <CommandMini
-                            content={commandContent}
-                            setContent={setCommandContent}
-                            onSend={handleSend}
-                            onLog={(msg) => activePortId && addSystemLog(activePortId, msg, 'SYS')}
-                            connected={connected}
-                            appendMode={config.send.appendMode}
-                            onClose={!uiConfig.sidebarVisible ? () => {
-                              updateUiConfig({ sidebarVisible: true });
-                            } : undefined}
 
-                            // File Switching
-                            filePath={config.files.commands.path}
-                            availableFiles={config.files.commands.list}
-                            onFileChange={(path) => updateFilesConfig({
-                              commands: {
-                                ...config.files.commands,
-                                path
-                              }
-                            })}
-                          />
-                        </div>
                       </div>
-                    )}
+                    </div>
+                  </div>
 
-                    <div className="p-2 pt-0">
-                      {activePortId ? (
-                        <ControlPanel
-                          config={activePort?.config || serialConfig}
-                          setConfig={handleConfigUpdate}
-                          connected={connected}
-                          onConnect={() => handleConnect()}
-                          onDisconnect={handleDisconnect}
-                          onSend={handleSend}
-                          onOpenScripting={() => setShowScriptEditor(true)}
-                          sendConfig={config.send}
-                          onSendConfigChange={updateSendConfig}
-                          onOpenPortSharing={() => setShowPortSharing(true)}
-                          ui={uiConfig}
-                          onUiUpdate={updateUiConfig}
-                          terminalConfig={config.terminal}
-                          onTerminalConfigChange={updateTerminalConfig}
 
-                          // Mini Toggle Props
-                          showMiniToggle={true}
-                          isMiniCollapsed={commandMiniCollapsed}
-                          onMiniCollapse={setCommandMiniCollapsed}
+
+                  {/* Mini Command Bar - Banner Style with Collapsible Logic */}
+                  {activePortId && (
+                    <div className="px-2 pb-1 transition-all duration-300 ease-in-out relative group/mini">
+                      {/* Resize Handle - Top of Mini */}
+                      {!commandMiniCollapsed && (
+                        <div
+                          className="absolute top-0 left-0 right-0 h-1 z-30 cursor-ns-resize hover:bg-primary/50"
+                          onPointerDown={(e) => {
+                            e.preventDefault();
+                            const handle = e.currentTarget;
+                            handle.setPointerCapture(e.pointerId);
+
+                            const startY = e.clientY;
+                            const startHeight = uiConfig.commandMiniHeight || 120;
+                            // Get the content container (sibling) to update directly
+                            const container = e.currentTarget.nextElementSibling as HTMLElement;
+
+                            const handlePointerMove = (moveEvent: PointerEvent) => {
+                              const delta = startY - moveEvent.clientY;
+                              const newHeight = Math.max(35, Math.min(600, startHeight + delta));
+
+                              if (container) {
+                                // Disable transition for instant resizing
+                                container.style.transition = 'none';
+                                container.style.maxHeight = `${newHeight}px`;
+                              }
+                            };
+
+                            const handlePointerUp = (upEvent: PointerEvent) => {
+                              handle.releasePointerCapture(upEvent.pointerId);
+                              handle.removeEventListener('pointermove', handlePointerMove as any);
+                              handle.removeEventListener('pointerup', handlePointerUp as any);
+
+                              document.body.style.cursor = '';
+                              document.body.style.userSelect = '';
+
+                              if (container) {
+                                container.style.transition = '';
+                              }
+
+                              const delta = startY - upEvent.clientY;
+                              const finalHeight = Math.max(35, Math.min(600, startHeight + delta));
+                              updateUiConfig({ commandMiniHeight: finalHeight });
+                            };
+
+                            handle.addEventListener('pointermove', handlePointerMove as any);
+                            handle.addEventListener('pointerup', handlePointerUp as any);
+
+                            document.body.style.cursor = 'ns-resize';
+                            document.body.style.userSelect = 'none';
+                          }}
                         />
-                      ) : <div className="p-2 text-center text-xs text-muted-foreground border-t">No Active Port</div>}
-                    </div>
+                      )}
 
-                    <ScriptEditor isOpen={showScriptEditor} onClose={() => setShowScriptEditor(false)} />
-                    <PortSharingDialog
-                      isOpen={showPortSharing}
-                      onClose={() => setShowPortSharing(false)}
-                      currentPhysicalPort={activePort?.config.port_name || serialConfig.port_name}
-                      currentBaudRate={activePort?.config.baud_rate || serialConfig.baud_rate}
-                    />
-                  </div>
+                      <div
+                        style={{ maxHeight: commandMiniCollapsed ? 0 : (uiConfig.commandMiniHeight || 120) }}
+                        className={cn(
+                          "overflow-hidden transition-all duration-300 ease-in-out origin-bottom",
+                          commandMiniCollapsed ? "opacity-0 scale-y-95" : "opacity-100 scale-y-100"
+                        )}
+                      >
+                        <CommandMini
+                          content={commandContent}
+                          setContent={setCommandContent}
+                          onSend={handleSend}
+                          onLog={(msg) => activePortId && addSystemLog(activePortId, msg, 'SYS')}
+                          connected={connected}
+                          appendMode={config.send.appendMode}
+                          onClose={!uiConfig.sidebarVisible ? () => {
+                            updateUiConfig({ sidebarVisible: true });
+                          } : undefined}
 
-                  <div
-                    className={cn(
-                      "w-1 bg-border/50 hover:bg-primary/50 cursor-col-resize z-20 flex items-center justify-center transition-colors touch-none",
-                      !renderSidebar && "hidden"
-                    )}
-                    onMouseDown={(e) => {
-                      const startX = e.clientX;
-                      const startWidth = uiConfig.sidebarWidth;
-                      const handleMouseMove = (moveEvent: MouseEvent) => {
-                        const newWidth = Math.max(200, Math.min(600, startWidth + (startX - moveEvent.clientX)));
-                        updateUiConfig({ sidebarWidth: newWidth });
-                      };
-                      const handleMouseUp = () => {
-                        document.removeEventListener('mousemove', handleMouseMove);
-                        document.removeEventListener('mouseup', handleMouseUp);
-                        document.body.style.cursor = 'default';
-                        document.body.style.userSelect = 'auto';
-                      };
-                      document.addEventListener('mousemove', handleMouseMove);
-                      document.addEventListener('mouseup', handleMouseUp);
-                      document.body.style.cursor = 'col-resize';
-                      document.body.style.userSelect = 'none';
-                    }}
-                  />
-
-                  <div
-                    style={{ width: renderSidebar ? uiConfig.sidebarWidth : 0 }}
-                    className={cn(
-                      "border-l border-border bg-background flex flex-col",
-                      !renderSidebar && "overflow-hidden border-l-0"
-                    )}
-                  >
-                    <div className="flex-1 p-2 pb-0 relative min-h-0 animate-in fade-in duration-300">
-                      <CommandManager
-                        onSend={handleSend}
-                        onLog={(msg) => activePortId && addSystemLog(activePortId, msg, 'SYS')}
-                        connected={connected}
-                        filePath={config.files.commands.path}
-                        onFilePathChange={(path) => updateFilesConfig({
-                          commands: {
-                            ...config.files.commands,
-                            path
-                          }
-                        })}
-                        content={commandContent}
-                        setContent={setCommandContent}
-
-                        onMiniToggle={() => {
-                          updateUiConfig({
-                            commandMiniVisible: true, // Legacy flag, keep it true just in case
-                            sidebarVisible: false
-                          });
-                          setCommandMiniCollapsed(false); // Ensure mini is expanded
-                        }}
-                        appendMode={uiConfig.commandAppendMode}
-                        setAppendMode={(mode) => updateUiConfig({ commandAppendMode: mode })}
-
-                        availableFiles={config.files.commands.list}
-                        onFileAdded={(path) => {
-                          const list = config.files.commands.list || [];
-                          if (!list.includes(path)) {
-                            updateFilesConfig({
-                              commands: {
-                                path,
-                                list: [...list, path]
-                              }
-                            });
-                          } else {
-                            updateFilesConfig({
-                              commands: {
-                                ...config.files.commands,
-                                path
-                              }
-                            });
-                          }
-                        }}
-                        onFileRemoved={(path) => {
-                          const list = config.files.commands.list || [];
-                          const newList = list.filter(p => p !== path);
-                          // If we removed the current path, switch to the first available, or empty string if none
-                          let newPath = config.files.commands.path;
-                          if (path === newPath) {
-                            newPath = newList.length > 0 ? newList[0] : '';
-                          }
-                          updateFilesConfig({
+                          // File Switching
+                          filePath={config.files.commands.path}
+                          availableFiles={config.files.commands.list}
+                          onFileChange={(path) => updateFilesConfig({
                             commands: {
-                              path: newPath,
-                              list: newList
+                              ...config.files.commands,
+                              path
                             }
-                          });
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  {window.location.protocol.startsWith('http') && !('__TAURI_INTERNALS__' in window) && (
-                    <div className="absolute bottom-1 right-1 pointer-events-none opacity-50 bg-yellow-100 text-yellow-800 text-[10px] px-1 rounded border border-yellow-200">
-                      MOCK MODE
+                          })}
+                        />
+                      </div>
                     </div>
                   )}
-                </div>
-              </div>
-            )}
 
+                  <div className="p-2 pt-0">
+                    {activePortId ? (
+                      <ControlPanel
+                        config={activePort?.config || serialConfig}
+                        setConfig={handleConfigUpdate}
+                        connected={connected}
+                        onConnect={() => handleConnect()}
+                        onDisconnect={handleDisconnect}
+                        onSend={handleSend}
+                        onOpenScripting={() => setShowScriptEditor(true)}
+                        sendConfig={config.send}
+                        onSendConfigChange={updateSendConfig}
+                        onOpenPortSharing={() => setShowPortSharing(true)}
+                        ui={uiConfig}
+                        onUiUpdate={updateUiConfig}
+                        terminalConfig={config.terminal}
+                        onTerminalConfigChange={updateTerminalConfig}
+
+                        // Mini Toggle Props
+                        showMiniToggle={true}
+                        isMiniCollapsed={commandMiniCollapsed}
+                        onMiniCollapse={setCommandMiniCollapsed}
+                      />
+                    ) : <div className="p-2 text-center text-xs text-muted-foreground border-t">No Active Port</div>}
+                  </div>
+
+                  <ScriptEditor isOpen={showScriptEditor} onClose={() => setShowScriptEditor(false)} />
+                  <PortSharingDialog
+                    isOpen={showPortSharing}
+                    onClose={() => setShowPortSharing(false)}
+                    currentPhysicalPort={activePort?.config.port_name || serialConfig.port_name}
+                    currentBaudRate={activePort?.config.baud_rate || serialConfig.baud_rate}
+                  />
+                </div>
+
+                <div
+                  className={cn(
+                    "w-1 bg-border/50 hover:bg-primary/50 cursor-col-resize z-20 flex items-center justify-center transition-colors touch-none",
+                    !renderSidebar && "hidden"
+                  )}
+                  onMouseDown={(e) => {
+                    const startX = e.clientX;
+                    const startWidth = uiConfig.sidebarWidth;
+                    const handleMouseMove = (moveEvent: MouseEvent) => {
+                      const newWidth = Math.max(200, Math.min(600, startWidth + (startX - moveEvent.clientX)));
+                      updateUiConfig({ sidebarWidth: newWidth });
+                    };
+                    const handleMouseUp = () => {
+                      document.removeEventListener('mousemove', handleMouseMove);
+                      document.removeEventListener('mouseup', handleMouseUp);
+                      document.body.style.cursor = 'default';
+                      document.body.style.userSelect = 'auto';
+                    };
+                    document.addEventListener('mousemove', handleMouseMove);
+                    document.addEventListener('mouseup', handleMouseUp);
+                    document.body.style.cursor = 'col-resize';
+                    document.body.style.userSelect = 'none';
+                  }}
+                />
+
+                <div
+                  style={{ width: renderSidebar ? uiConfig.sidebarWidth : 0 }}
+                  className={cn(
+                    "border-l border-border bg-background flex flex-col",
+                    !renderSidebar && "overflow-hidden border-l-0"
+                  )}
+                >
+                  <div className="flex-1 p-2 pb-0 relative min-h-0 animate-in fade-in duration-300">
+                    <CommandManager
+                      onSend={handleSend}
+                      onLog={(msg) => activePortId && addSystemLog(activePortId, msg, 'SYS')}
+                      connected={connected}
+                      filePath={config.files.commands.path}
+                      onFilePathChange={(path) => updateFilesConfig({
+                        commands: {
+                          ...config.files.commands,
+                          path
+                        }
+                      })}
+                      content={commandContent}
+                      setContent={setCommandContent}
+
+                      onMiniToggle={() => {
+                        updateUiConfig({
+                          commandMiniVisible: true, // Legacy flag, keep it true just in case
+                          sidebarVisible: false
+                        });
+                        setCommandMiniCollapsed(false); // Ensure mini is expanded
+                      }}
+                      appendMode={uiConfig.commandAppendMode}
+                      setAppendMode={(mode) => updateUiConfig({ commandAppendMode: mode })}
+
+                      availableFiles={config.files.commands.list}
+                      onFileAdded={(path) => {
+                        const list = config.files.commands.list || [];
+                        if (!list.includes(path)) {
+                          updateFilesConfig({
+                            commands: {
+                              path,
+                              list: [...list, path]
+                            }
+                          });
+                        } else {
+                          updateFilesConfig({
+                            commands: {
+                              ...config.files.commands,
+                              path
+                            }
+                          });
+                        }
+                      }}
+                      onFileRemoved={(path) => {
+                        const list = config.files.commands.list || [];
+                        const newList = list.filter(p => p !== path);
+                        // If we removed the current path, switch to the first available, or empty string if none
+                        let newPath = config.files.commands.path;
+                        if (path === newPath) {
+                          newPath = newList.length > 0 ? newList[0] : '';
+                        }
+                        updateFilesConfig({
+                          commands: {
+                            path: newPath,
+                            list: newList
+                          }
+                        });
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {window.location.protocol.startsWith('http') && !('__TAURI_INTERNALS__' in window) && (
+                  <div className="absolute bottom-1 right-1 pointer-events-none opacity-50 bg-yellow-100 text-yellow-800 text-[10px] px-1 rounded border border-yellow-200">
+                    MOCK MODE
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ConnectionDialog removed - + button now directly creates port with default config
             <ConnectionDialog
-              isOpen={showAddDialog}
-              onClose={() => setShowAddDialog(false)}
+              isOpen={false}
+              onClose={() => {}}
               onConnect={(cfg) => { handleConnect(cfg); }}
               defaultConfig={serialConfig}
-            />
+            /> */}
 
-          </div>
         </div>
-      </Layout>
-    </ErrorBoundary >
+      </div>
+    </Layout>
+
   );
 }
 

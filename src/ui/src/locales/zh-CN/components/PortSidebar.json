@@ -1,6 +1,8 @@
 {
   "focusView": "专注视图",
   "splitView": "分割视图",
+  "split1x2View": "1:1分割视图",
+  "split2x2View": "2x2分割视图",
   "dashboardView": "仪表板视图",
   "addPort": "添加端口"
 }

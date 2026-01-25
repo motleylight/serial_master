@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { readTextFileWithEncoding } from '../utils/fileUtils';
 import { writeTextFile, exists, mkdir } from '@tauri-apps/plugin-fs';
-import { BaseDirectory } from '@tauri-apps/api/path';
+import { BaseDirectory } from '@tauri-apps/plugin-fs';
 import yaml from 'js-yaml';
 import { useDebounce } from './useDebounce';
 import { parseCommandFile, SavedCommand } from '../utils/commandParser';

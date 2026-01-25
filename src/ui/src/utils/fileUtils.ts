@@ -1,6 +1,5 @@
 
-import { readFile } from '@tauri-apps/plugin-fs';
-import { BaseDirectory } from '@tauri-apps/plugin-fs';
+import { readFile, BaseDirectory } from '@tauri-apps/plugin-fs';
 
 /**
  * Reads a text file, attempting to decode it as UTF-8 first,

@@ -1,4 +1,4 @@
-import { LayoutGrid, Maximize, Columns, Plus } from 'lucide-react';
+import { LayoutGrid, Maximize, Columns, Plus, Boxes } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { PortState, LayoutMode } from '../store/serialStore';
 import { useI18n } from '../i18n/hooks';
@@ -38,14 +38,24 @@ export function PortSidebar({
                     <Maximize className="w-5 h-5" />
                 </button>
                 <button
-                    onClick={() => onChangeLayout('split')}
+                    onClick={() => onChangeLayout('split1x2')}
                     className={cn(
                         "p-2 rounded hover:bg-accent hover:text-accent-foreground transition-colors flex justify-center",
-                        layoutMode === 'split' && "bg-accent text-accent-foreground"
+                        (layoutMode === 'split1x2') && "bg-accent text-accent-foreground"
                     )}
-                    title={t('components:PortSidebar.splitView')}
+                    title={t('components:PortSidebar.split1x2View')}
                 >
                     <Columns className="w-5 h-5" />
+                </button>
+                <button
+                    onClick={() => onChangeLayout('split2x2')}
+                    className={cn(
+                        "p-2 rounded hover:bg-accent hover:text-accent-foreground transition-colors flex justify-center",
+                        (layoutMode === 'split2x2') && "bg-accent text-accent-foreground"
+                    )}
+                    title={t('components:PortSidebar.split2x2View')}
+                >
+                    <LayoutGrid className="w-5 h-5" />
                 </button>
                 <button
                     onClick={() => onChangeLayout('dashboard')}
@@ -55,7 +65,7 @@ export function PortSidebar({
                     )}
                     title={t('components:PortSidebar.dashboardView')}
                 >
-                    <LayoutGrid className="w-5 h-5" />
+                    <Boxes className="w-5 h-5" />
                 </button>
             </div>
 

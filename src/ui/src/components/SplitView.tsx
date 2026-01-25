@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { PortState } from '../store/serialStore';
 import { TerminalContainer } from './Terminal/TerminalContainer';
 import { TerminalConfig, SplitPaneConfig } from '../hooks/useAppConfig';
@@ -24,6 +24,8 @@ interface SplitViewProps {
     // Callback to create and connect a new port
     onOpenPort?: (portName: string) => void;
     onLog?: (portId: string, msg: string, type: 'SYS' | 'ERR') => void;
+    // Layout mode for determining grid layout
+    layoutMode?: 'split1x2' | 'split2x2';
 
     // Command File Props
     availableFiles?: string[];
@@ -54,6 +56,7 @@ export function SplitView({
     inputHistory = [],
     onOpenPort,
     onLog,
+    layoutMode = 'split2x2',
     availableFiles,
     filePath,
     onFileChange
@@ -88,22 +91,26 @@ export function SplitView({
         ...inputHistory.map((h, i) => ({ id: `his-${i}`, text: h, type: 'history' as const }))
     ];
 
-    const createDefaultConfig = (): TerminalConfig => ({
+    const createDefaultConfig = useCallback((): TerminalConfig => ({
         ...globalConfig,
         autoScroll: true
-    });
+    }), [globalConfig]);
 
     const [panes, setPanes] = useState<SplitPaneState[]>(() => {
         const initial: SplitPaneState[] = [];
         const initialPorts = savedPanes || [];
 
-        for (let i = 0; i < Math.max(2, initialPorts.length); i++) {
+        // Determine default pane count based on layout mode
+        const defaultPaneCount = layoutMode === 'split1x2' ? 2 : 4;
+        const paneCount = initialPorts.length > 0 ? initialPorts.length : defaultPaneCount;
+
+        for (let i = 0; i < paneCount; i++) {
             initial.push({
                 portId: initialPorts[i]?.portId || null,
                 inputValue: '',
                 localConfig: initialPorts[i]?.config || createDefaultConfig(),
-                miniVisible: true,
-                miniCollapsed: initialPorts[i]?.commandMiniCollapsed ?? true,
+                miniVisible: initialPorts[i]?.commandMiniVisible ?? false, // 与保存的配置默认值一致
+                miniCollapsed: initialPorts[i]?.commandMiniCollapsed ?? false, // 与保存的配置默认值一致
                 miniHeight: initialPorts[i]?.commandMiniHeight || 120
             });
         }
@@ -112,6 +119,8 @@ export function SplitView({
 
     // Track last saved panes to avoid infinite loop
     const lastSavedPanesRef = useRef<string>('');
+    // Track previous savedPanes from parent to avoid unnecessary updates
+    const prevSavedPanesRef = useRef<string>('');
 
     useEffect(() => {
         if (onPanesChange) {
@@ -131,6 +140,27 @@ export function SplitView({
             }
         }
     }, [panes, onPanesChange]);
+
+    // Sync savedPanes from parent to internal panes state
+    useEffect(() => {
+        if (!savedPanes) return;
+
+        const serialized = JSON.stringify(savedPanes);
+        if (serialized === prevSavedPanesRef.current) return;
+        prevSavedPanesRef.current = serialized;
+
+        // Convert savedPanes to panes format
+        const newPanes: SplitPaneState[] = savedPanes.map(p => ({
+            portId: p.portId || null,
+            inputValue: '',
+            localConfig: p.config || createDefaultConfig(),
+            miniVisible: p.commandMiniVisible ?? false, // 与保存的配置默认值一致
+            miniCollapsed: p.commandMiniCollapsed ?? false, // 与保存的配置默认值一致
+            miniHeight: p.commandMiniHeight || 120
+        }));
+
+        setPanes(newPanes);
+    }, [savedPanes, createDefaultConfig]); // 移除'panes'依赖
 
     const updatePane = (index: number, updates: Partial<SplitPaneState>) => {
         setPanes(prev => {
@@ -161,13 +191,14 @@ export function SplitView({
     };
 
     const addPane = () => {
-        if (panes.length >= 4) return;
+        const maxPanes = layoutMode === 'split1x2' ? 2 : 4;
+        if (panes.length >= maxPanes) return;
         setPanes(prev => [...prev, {
             portId: null,
             inputValue: '',
             localConfig: createDefaultConfig(),
-            miniVisible: true,
-            miniCollapsed: true,
+            miniVisible: false, // 与保存的配置默认值一致
+            miniCollapsed: false, // 与保存的配置默认值一致
             miniHeight: 120
         }]);
     };
@@ -191,9 +222,17 @@ export function SplitView({
         updatePane(index, { inputValue: '' });
     };
 
-    const gridClass = panes.length <= 2
-        ? 'grid-cols-2 grid-rows-1'
-        : 'grid-cols-2 grid-rows-2';
+    const getGridClass = (mode: 'split1x2' | 'split2x2') => {
+        switch (mode) {
+            case 'split1x2':
+                return 'grid-cols-2 grid-rows-1'; // 1行2列布局
+            case 'split2x2':
+                return 'grid-cols-2 grid-rows-2'; // 2x2布局
+            default:
+                return 'grid-cols-2 grid-rows-1'; // 默认
+        }
+    };
+    const gridClass = getGridClass(layoutMode);
 
     // Combine available ports with opened ports for the selector
     const allPortNames = new Set([
@@ -378,7 +417,7 @@ export function SplitView({
             })}
 
             {
-                panes.length < 4 && (
+                ((layoutMode === 'split1x2' && panes.length < 2) || (layoutMode === 'split2x2' && panes.length < 4)) && (
                     <button
                         onClick={addPane}
                         className="flex items-center justify-center bg-background hover:bg-accent/50 text-muted-foreground hover:text-primary transition-colors"

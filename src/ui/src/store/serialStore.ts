@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { SerialConfig } from '../hooks/useAppConfig';
 import { LogData } from '../components/Terminal/LogEntry';
 
-export type LayoutMode = 'dashboard' | 'focus' | 'split';
+export type LayoutMode = 'dashboard' | 'focus' | 'split1x2' | 'split2x2';
 
 export interface PortState {
     id: string; // e.g. "COM1"
