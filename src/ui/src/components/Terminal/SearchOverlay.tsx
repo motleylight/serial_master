@@ -109,16 +109,6 @@ export const SearchOverlay = ({
                 {/* Option Buttons (Inside Input) */}
                 <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
                     <button
-                        onClick={() => onIncludeTypeChange(!includeTypeInSearch)}
-                        className={cn(
-                            "w-6 h-6 flex items-center justify-center rounded text-[10px] font-bold transition-colors",
-                            includeTypeInSearch ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
-                        )}
-                        title={includeTypeInSearch ? "Search includes type (RX/TX/SYS/ERR)" : "Search content only"}
-                    >
-                        @
-                    </button>
-                    <button
                         onClick={() => onRegexChange(!isRegex)}
                         className={cn(
                             "w-6 h-6 flex items-center justify-center rounded text-xs font-mono font-bold transition-colors",
@@ -152,6 +142,16 @@ export const SearchOverlay = ({
                             </button>
                         </>
                     )}
+                    <button
+                        onClick={() => onIncludeTypeChange(!includeTypeInSearch)}
+                        className={cn(
+                            "w-6 h-6 flex items-center justify-center rounded text-[10px] font-bold transition-colors",
+                            includeTypeInSearch ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
+                        )}
+                        title={includeTypeInSearch ? "Search includes type (RX/TX/SYS/ERR)" : "Search content only"}
+                    >
+                        @
+                    </button>
                 </div>
             </div>
 
