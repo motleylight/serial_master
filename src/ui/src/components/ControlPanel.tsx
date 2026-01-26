@@ -1,12 +1,13 @@
 import { useState, useEffect, KeyboardEvent, useRef } from "react";
 import { SerialService, SerialConfig, SerialPortInfo } from "../services/ipc";
 import { cn } from "../lib/utils";
-import { RefreshCw, Link, Link2Off, Send, ChevronDown, X } from "lucide-react";
+import { RefreshCw, Link, Link2Off, Send, ChevronDown, ChevronUp, X, Maximize2 } from "lucide-react";
 import { HexSwitch } from "./ui/HexSwitch";
 import { PortSelect } from "./ui/PortSelect";
 import { PortSharingToggle } from "./PortSharingToggle";
 import { SendConfig, UiConfig } from "../hooks/useAppConfig";
 import { ScriptService } from "../services/ScriptService";
+import { useI18n } from "../i18n/hooks";
 
 import { TerminalConfig } from "../hooks/useAppConfig";
 
@@ -25,6 +26,9 @@ interface ControlPanelProps {
     onUiUpdate: (updates: Partial<UiConfig>) => void;
     terminalConfig: TerminalConfig;
     onTerminalConfigChange: (config: Partial<TerminalConfig>) => void;
+    showMiniToggle?: boolean;
+    isMiniCollapsed?: boolean;
+    onMiniCollapse?: (collapsed: boolean) => void;
 }
 
 export function ControlPanel({
@@ -42,7 +46,13 @@ export function ControlPanel({
     onUiUpdate,
     terminalConfig,
     onTerminalConfigChange,
+    showMiniToggle,
+    isMiniCollapsed,
+    onMiniCollapse
 }: ControlPanelProps) {
+    // --- i18n ---
+    const { t } = useI18n();
+
     // --- Settings Logic ---
     const [ports, setPorts] = useState<SerialPortInfo[]>([]);
     const [loading, setLoading] = useState(false);
@@ -164,7 +174,7 @@ export function ControlPanel({
             if (isHex) {
                 const cleanHex = input.replace(/[^0-9A-Fa-f]/g, '');
                 if (cleanHex.length % 2 !== 0) {
-                    console.error("Invalid Hex String");
+                    console.error(t('components:ControlPanel.invalidHexError'));
                     // Could add toast here
                     return;
                 }
@@ -215,7 +225,43 @@ export function ControlPanel({
     return (
         <div className="flex flex-col border-t border-border bg-muted/20">
             {/* Top Row: Settings */}
-            <div className="flex items-center gap-1.5 p-1.5 border-b border-border/50 text-xs overflow-hidden">
+            <div className="flex items-center gap-1.5 p-1.5 border-b border-border/50 text-xs overflow-hidden relative group/handle">
+                {/* Mini Window Toggle & Maximize Handle */}
+                {showMiniToggle && (
+                    <div className="absolute left-1/2 -top-[1px] -translate-x-1/2 z-20 flex items-start gap-1 p-0">
+                        {/* Toggle Button */}
+                        <button
+                            onClick={() => onMiniCollapse?.(!isMiniCollapsed)}
+                            className={cn(
+                                "h-4 flex items-center justify-center rounded-b-md shadow-sm border border-t-0 border-border/60 transition-all",
+                                "bg-background/95 hover:bg-accent cursor-pointer group/handle",
+                                !isMiniCollapsed ? "w-12 bg-primary/5 hover:bg-primary/10 border-primary/20" : "w-12"
+                            )}
+                            title={(isMiniCollapsed ? t('components:ControlPanel.showShortcuts') : t('components:ControlPanel.hideShortcuts')) as string}
+                        >
+                            {isMiniCollapsed ? (
+                                <ChevronUp className="w-3 h-3 text-muted-foreground/70 group-hover/handle:text-primary transition-colors" />
+                            ) : (
+                                <ChevronDown className="w-3 h-3 text-muted-foreground/70 group-hover/handle:text-primary transition-colors" />
+                            )}
+                        </button>
+
+                        {/* Maximize Button (Only when collapsed) */}
+                        {isMiniCollapsed && !ui.sidebarVisible && (
+                            <button
+                                onClick={() => onUiUpdate({ commandMiniVisible: false, sidebarVisible: true })}
+                                className={cn(
+                                    "h-4 w-6 flex items-center justify-center rounded-b-md shadow-sm border border-t-0 border-border/60 transition-all",
+                                    "bg-background/95 hover:bg-accent cursor-pointer group/maximize"
+                                )}
+                                title={t('components:ControlPanel.openSidebar') as string}
+                            >
+                                <Maximize2 className="w-2.5 h-2.5 text-muted-foreground/70 group-hover/maximize:text-primary transition-colors" />
+                            </button>
+                        )}
+                    </div>
+                )}
+
                 {/* Scrollable Container for Settings */}
                 <div className="flex items-center gap-1.5 flex-1 min-w-0 overflow-hidden">
                     {/* Port Selection (Custom Dropdown) */}
@@ -233,7 +279,7 @@ export function ControlPanel({
                             <button
                                 onClick={refreshPorts}
                                 className="h-7 w-7 inline-flex items-center justify-center rounded border border-border bg-background hover:bg-accent disabled:opacity-50 flex-shrink-0"
-                                title="Refresh Ports"
+                                title={t('buttons.refreshPorts') as string}
                             >
                                 <RefreshCw className={cn("h-3 w-3", loading && "animate-spin")} />
                             </button>
@@ -256,7 +302,7 @@ export function ControlPanel({
                                 setShowBaud(!showBaud);
                             }}
                             className="h-7 w-24 flex items-center justify-between rounded border border-input bg-background px-2 text-xs outline-none hover:bg-accent"
-                            title="Baud Rate"
+                            title={t('components:ControlPanel.baudRate') as string}
                         >
                             <span>{config.baud_rate}</span>
                             <ChevronDown className="h-3 w-3 opacity-50" />
@@ -311,7 +357,7 @@ export function ControlPanel({
                                 setShowConfig(!showConfig);
                             }}
                             className="h-7 px-2 rounded border border-input bg-background hover:bg-accent flex items-center gap-1 text-xs font-mono"
-                            title="Serial Configuration (Data Bits, Parity, Timeout)"
+                            title={t('components:ControlPanel.configTitle') as string}
                         >
                             {config.data_bits}
                             {config.parity === 'None' ? 'N' : config.parity.charAt(0)}
@@ -332,45 +378,56 @@ export function ControlPanel({
                                         bottom: settingsPos.bottom
                                     }}
                                 >
-                                    <label className="text-[10px] text-muted-foreground font-medium">Data Bits</label>
+                                    <label className="text-[10px] text-muted-foreground font-medium">{t('components:ControlPanel.configDataBits') as string}</label>
                                     <select
                                         className="h-7 w-full rounded border border-input bg-background px-1 focus:outline-none focus:ring-1 focus:ring-primary text-xs"
                                         value={config.data_bits}
                                         onChange={(e) => handleChange("data_bits", parseInt(e.target.value))}
                                     >
-                                        {[5, 6, 7, 8].map(b => <option key={b} value={b}>{b} bit</option>)}
+                                        {[5, 6, 7, 8].map(b => <option key={b} value={b}>{b} {t('components:ControlPanel.bitUnit') as string}</option>)}
                                     </select>
 
-                                    <label className="text-[10px] text-muted-foreground font-medium">Stop Bits</label>
+                                    <label className="text-[10px] text-muted-foreground font-medium">{t('components:ControlPanel.configStopBits') as string}</label>
                                     <select
                                         className="h-7 w-full rounded border border-input bg-background px-1 focus:outline-none focus:ring-1 focus:ring-primary text-xs"
                                         value={config.stop_bits}
                                         onChange={(e) => handleChange("stop_bits", parseInt(e.target.value))}
                                     >
-                                        <option value={1}>1 stop</option>
-                                        <option value={2}>2 stop</option>
+                                        <option value={1}>{t('components:ControlPanel.stopBit1') as string}</option>
+                                        <option value={2}>{t('components:ControlPanel.stopBit2') as string}</option>
                                     </select>
 
-                                    <label className="text-[10px] text-muted-foreground font-medium">Parity</label>
+                                    <label className="text-[10px] text-muted-foreground font-medium">{t('components:ControlPanel.configParity') as string}</label>
                                     <select
                                         className="h-7 w-full rounded border border-input bg-background px-1 focus:outline-none focus:ring-1 focus:ring-primary text-xs"
                                         value={config.parity}
                                         onChange={(e) => handleChange("parity", e.target.value)}
                                     >
-                                        <option value="None">No Parity</option>
-                                        <option value="Odd">Odd</option>
-                                        <option value="Even">Even</option>
+                                        <option value="None">{t('components:ControlPanel.parityNone') as string}</option>
+                                        <option value="Odd">{t('components:ControlPanel.parityOdd') as string}</option>
+                                        <option value="Even">{t('components:ControlPanel.parityEven') as string}</option>
                                     </select>
 
-                                    <label className="text-[10px] text-muted-foreground font-medium" title="Frame break timeout in milliseconds">Break (ms)</label>
+                                    <label className="text-[10px] text-muted-foreground font-medium" title={t('components:ControlPanel.configBreakTooltip') as string}>{t('components:ControlPanel.configBreak') as string}</label>
                                     <div className="flex items-center gap-1">
                                         <input
                                             type="number"
                                             className="h-7 w-full rounded border border-input bg-background px-2 focus:outline-none focus:ring-1 focus:ring-primary text-xs"
-                                            value={config.timeout || 10}
+                                            defaultValue={config.timeout || 10}
+                                            key={config.timeout} // Re-render if external config changes
                                             min={1}
                                             max={1000}
-                                            onChange={(e) => handleChange("timeout", parseInt(e.target.value) || 10)}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter') {
+                                                    const val = parseInt(e.currentTarget.value) || 10;
+                                                    if (val !== config.timeout) handleChange("timeout", val);
+                                                    e.currentTarget.blur();
+                                                }
+                                            }}
+                                            onBlur={(e) => {
+                                                const val = parseInt(e.target.value) || 10;
+                                                if (val !== config.timeout) handleChange("timeout", val);
+                                            }}
                                         />
                                     </div>
                                 </div>
@@ -400,9 +457,9 @@ export function ControlPanel({
                             <button
                                 onClick={onOpenScripting}
                                 className="h-7 px-3 rounded flex items-center gap-1.5 text-xs font-medium transition-colors border shadow-sm bg-white hover:bg-gray-50 text-gray-700 border-gray-300"
-                                title="Scripting Configuration"
+                                title={t('components:ControlPanel.hookConfig') as string}
                             >
-                                <span>Script</span>
+                                <span>Hook</span>
                             </button>
                         ) : (
                             <div className="flex items-center h-7 rounded border border-blue-200 bg-blue-50/50 shadow-sm overflow-hidden">
@@ -410,9 +467,9 @@ export function ControlPanel({
                                 <button
                                     onClick={onOpenScripting}
                                     className="h-full px-2 text-xs font-semibold text-blue-700 hover:bg-blue-100/50 transition-colors flex items-center"
-                                    title="Scripting Configuration"
+                                    title={t('components:ControlPanel.hookConfig') as string}
                                 >
-                                    Script
+                                    Hook
                                 </button>
 
                                 {/* Divider */}
@@ -449,7 +506,7 @@ export function ControlPanel({
                                 <button
                                     onClick={() => ScriptService.stopAll()}
                                     className="h-full px-1.5 hover:bg-red-100 text-blue-400 hover:text-red-500 transition-colors flex items-center justify-center"
-                                    title="Stop All Scripts"
+                                    title={t('components:ControlPanel.stopAllScripts') as string}
                                 >
                                     <X className="w-3.5 h-3.5" />
                                 </button>
@@ -462,11 +519,11 @@ export function ControlPanel({
                 <button
                     onClick={connected ? onDisconnect : onConnect}
                     className={cn(
-                        "h-7 px-3 rounded flex items-center gap-1.5 font-medium transition-colors text-white shadow-sm flex-shrink-0 ml-auto",
+                        "h-7 px-3 rounded flex items-center gap-2 font-medium transition-colors text-white shadow-sm flex-shrink-0 ml-auto tracking-widest",
                         connected ? "bg-red-500 hover:bg-red-600" : "bg-green-600 hover:bg-green-700"
                     )}
                 >
-                    {connected ? <><Link2Off className="w-3.5 h-3.5" /> Disconnect</> : <><Link className="w-3.5 h-3.5" /> Connect</>}
+                    {connected ? <><Link2Off className="w-3.5 h-3.5" /> {t('components:ControlPanel.disconnect')}</> : <><Link className="w-3.5 h-3.5" /> {t('components:ControlPanel.connect')}</>}
                 </button>
             </div>
 
@@ -493,25 +550,27 @@ export function ControlPanel({
                             value={input}
                             onChange={(e) => setInput(e.target.value)}
                             onKeyDown={handleKeyDown}
-                            placeholder={isHex ? "Enter Hex (e.g. AA BB CC) (↑/↓ for history)" : "Enter text to send... (↑/↓ for history)"}
+                            placeholder={(isHex ? t('components:ControlPanel.placeholderHexHistory') : t('components:ControlPanel.placeholderTextHistory')) as string}
                             className={cn(
                                 "w-full h-7 px-2 text-xs border border-input rounded shadow-sm focus:outline-none focus:ring-1 focus:ring-primary",
                                 isHex && "font-mono"
                             )}
                         />
-                        <div className="absolute right-1 top-1/2 -translate-y-1/2 bg-white rounded-sm pl-1">
-                            <select
-                                value={appendMode}
-                                onChange={(e) => onSendConfigChange({ appendMode: e.target.value as any })}
-                                className="h-6 text-[10px] bg-transparent border-none text-muted-foreground focus:ring-0 cursor-pointer hover:bg-black/5 rounded px-1"
-                                title="Line Ending"
-                            >
-                                <option value="None">None</option>
-                                <option value="LF">\n</option>
-                                <option value="CR">\r</option>
-                                <option value="CRLF">\r\n</option>
-                            </select>
-                        </div>
+                        {!isHex && (
+                            <div className="absolute right-1 top-1/2 -translate-y-1/2 bg-white rounded-sm pl-1">
+                                <select
+                                    value={appendMode}
+                                    onChange={(e) => onSendConfigChange({ appendMode: e.target.value as any })}
+                                    className="h-6 text-[10px] bg-transparent border-none text-muted-foreground focus:ring-0 cursor-pointer hover:bg-black/5 rounded px-1"
+                                    title={t('components:ControlPanel.lineEnding') as string}
+                                >
+                                    <option value="None">{t('components:ControlPanel.optionNone') as string}</option>
+                                    <option value="LF">{t('components:ControlPanel.optionLF') as string}</option>
+                                    <option value="CR">{t('components:ControlPanel.optionCR') as string}</option>
+                                    <option value="CRLF">{t('components:ControlPanel.optionCRLF') as string}</option>
+                                </select>
+                            </div>
+                        )}
                     </div>
                 </div>
 
@@ -519,9 +578,9 @@ export function ControlPanel({
                     <button
                         onClick={handleSend}
                         disabled={!connected || !input}
-                        className="h-7 px-4 bg-primary text-primary-foreground rounded shadow hover:bg-primary/90 disabled:opacity-50 flex items-center gap-1.5 font-medium transition-colors text-xs flex-shrink-0"
+                        className="h-7 px-3 bg-primary text-primary-foreground rounded shadow hover:bg-primary/90 disabled:opacity-50 flex items-center gap-2 font-medium transition-colors text-xs flex-shrink-0 tracking-widest"
                     >
-                        Send <Send className="w-3 h-3" />
+                        <Send className="w-3.5 h-3.5" /> {t('components:ControlPanel.sendButton') as string}
                     </button>
                 </div>
             </div>

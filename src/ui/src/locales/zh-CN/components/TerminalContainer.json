@@ -1,0 +1,46 @@
+{
+  "tooltips": {
+    "clearOutput": "清空输出",
+    "loadLog": "加载日志",
+    "saveLog": "保存日志",
+    "toggleTimestampInfoSys": "切换时间戳、信息和系统消息显示",
+    "ctrlFForSearchMode": "Ctrl+F 进入搜索模式",
+    "regexMode": "正则表达式模式",
+    "plainTextMode": "纯文本模式",
+    "caseSensitive": "区分大小写",
+    "caseInsensitive": "不区分大小写",
+    "crossLineAllowed": "允许跨行匹配",
+    "enableCrossLine": "启用跨行匹配",
+    "searchIncludesType": "搜索包含类型 (RX/TX/SYS/ERR)",
+    "searchContentOnly": "仅搜索内容",
+    "contextLines": "上下文行数",
+    "numberOfContextLines": "匹配周围的上下文行数",
+    "hideControlCharacters": "隐藏控制字符",
+    "showControlCharacters": "显示控制字符 (CR/LF)",
+    "wordWrapOn": "自动换行开启",
+    "wordWrapOff": "自动换行关闭",
+    "autoScrollOn": "自动滚动开启",
+    "autoScrollOff": "自动滚动关闭"
+  },
+  "placeholders": {
+    "filterRxTx": "过滤器 (RX/TX/SYS/ERR空格+搜索内容)...",
+    "filterRegex": "过滤器... (正则表达式)",
+    "filter": "过滤器..."
+  },
+  "labels": {
+    "info": "时间戳",
+    "ctx": "上下文:",
+    "results": "个结果"
+  },
+  "searchOverlay": {
+    "placeholderRxTx": "搜索 (RX/TX...)...",
+    "placeholder": "搜索...",
+    "noResults": "无结果",
+    "prevMatch": "上一个匹配 (Shift+Enter)",
+    "nextMatch": "下一个匹配 (Enter)",
+    "close": "关闭 (Escape)"
+  },
+  "buttons": {
+    "autoScroll": "自动滚动"
+  }
+}

@@ -64,9 +64,7 @@
     @apply border-border;
   }
 
-  body {
-    @apply bg-background text-foreground;
-  }
+
 }
 
 /* Custom Glyph Margin for Command Runner */
@@ -112,7 +110,7 @@
   padding: 0px 3px;
   margin-left: 8px;
   vertical-align: middle;
-  font-family: ui-sans-serif, system-ui, sans-serif;
+  @apply font-sans;
   font-weight: 600;
   letter-spacing: 0.5px;
 }
@@ -136,6 +134,15 @@
   height: 16px;
 }
 
-.command-fold-widget:hover {
-  color: hsl(var(--primary));
+/* FORCE OVERRIDE FONTS */
+body,
+html,
+#root {
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Heiti SC", sans-serif !important;
+}
+
+code,
+pre,
+.font-mono {
+  font-family: Consolas, Monaco, ui-monospace, SFMono-Regular, "Microsoft YaHei", "PingFang SC", monospace !important;
 }

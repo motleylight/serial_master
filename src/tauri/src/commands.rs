@@ -187,7 +187,9 @@ pub async fn connect(
     state: State<'_, Mutex<SerialManager>>,
     config: SerialConfig,
 ) -> Result<(), String> {
-    let mut manager = state.lock().await;
+    // Note: SerialManager now handles its own locking per-port internally in terms of Map access, 
+    // but the struct itself is mutex guarded by Tauri manager.
+    let mut manager = state.lock().await; // Lock the manager wrapper
     let (data_bits, flow_control, parity, stop_bits) = config.to_params()?;
     
     // Use configured timeout, default to 10ms if not explicitly set (though serde default handles it)
@@ -206,17 +208,22 @@ pub async fn connect(
 }
 
 #[tauri::command]
-pub async fn disconnect(state: State<'_, Mutex<SerialManager>>) -> Result<(), String> {
+pub async fn disconnect(state: State<'_, Mutex<SerialManager>>, port_name: String) -> Result<(), String> {
     let mut manager = state.lock().await;
-    manager.close().map_err(to_string_err)?;
+    manager.close(&port_name).map_err(to_string_err)?;
     Ok(())
 }
 
 #[tauri::command]
-pub async fn send(state: State<'_, Mutex<SerialManager>>, script_manager: State<'_, crate::scripting::ScriptManager>, content: Vec<u8>) -> Result<(), String> {
+pub async fn send(
+    state: State<'_, Mutex<SerialManager>>, 
+    script_manager: State<'_, crate::scripting::ScriptManager>, 
+    port_name: String, 
+    content: Vec<u8>
+) -> Result<(), String> {
     let final_content = script_manager.run_pre_send(content)?;
     let manager = state.lock().await;
-    manager.write(&final_content).await.map_err(to_string_err)?;
+    manager.write(&port_name, &final_content).await.map_err(to_string_err)?;
     Ok(())
 }
 
@@ -325,16 +332,9 @@ pub async fn start_port_sharing(
 
     // 2. Start Bridging inside SerialManager (Spy Mode)
     // We do NOT disconnect the main port. We attach the spy.
-    let mut serial = serial_manager.lock().await;
+    let serial = serial_manager.lock().await;
     
-    // Ensure serial port is actually open? 
-    // If not open, should we open it? 
-    // User expectation: "Our serial tool should continue connecting".
-    // Usually user opens port, then clicks share.
-    // If port is closed, `SerialManager::start_sharing` might process nothing (until opened), 
-    // but we can still enable the flag.
-    
-    serial.start_sharing(&v_port_name).map_err(to_string_err)?;
+    serial.start_sharing(&physical_port, &v_port_name).map_err(to_string_err)?;
     
     log::info!("Port Sharing Active: {} <-> {} (Spy Mode)", physical_port, v_port_name);
     Ok(())
@@ -346,14 +346,17 @@ pub async fn stop_port_sharing(
     state: State<'_, Mutex<PortSharingManager>>,
     serial_manager: State<'_, Mutex<SerialManager>>
 ) -> Result<(), String> {
-    // 1. Stop Bridging in SerialManager
-    {
-        let mut serial = serial_manager.lock().await;
-        serial.stop_sharing().map_err(to_string_err)?;
+    let mut manager = state.lock().await;
+    
+    if let Some(physical_port) = &manager.get_status().physical_port {
+        // 1. Stop Bridging in SerialManager
+        {
+            let serial = serial_manager.lock().await;
+            serial.stop_sharing(physical_port).map_err(to_string_err)?;
+        }
     }
 
     // 2. Update Status
-    let mut manager = state.lock().await;
     manager.stop_sharing_status_only().map_err(to_string_err)
 }
 

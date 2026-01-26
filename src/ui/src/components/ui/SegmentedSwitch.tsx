@@ -1,18 +1,21 @@
 import { cn } from '../../lib/utils';
+import { useI18n } from '../../i18n/hooks';
 
 interface SegmentedSwitchProps {
     value: 'ASCII' | 'HEX';
     onChange: (value: 'ASCII' | 'HEX') => void;
     className?: string;
-    size?: 'sm' | 'md';
+    size?: 'sm' | 'md' | 'xs';
 }
 
 export function SegmentedSwitch({ value, onChange, className, size = 'sm' }: SegmentedSwitchProps) {
+    const { t } = useI18n();
+
     return (
         <div
             className={cn(
                 "inline-flex bg-muted p-0.5 rounded-lg select-none border border-border/50",
-                size === 'sm' ? "h-6 text-[10px]" : "h-8 text-xs",
+                size === 'xs' ? "h-5 text-[9px] p-[1px] rounded" : size === 'sm' ? "h-6 text-[10px]" : "h-8 text-xs",
                 className
             )}
         >
@@ -26,7 +29,7 @@ export function SegmentedSwitch({ value, onChange, className, size = 'sm' }: Seg
                         : "text-muted-foreground hover:text-foreground"
                 )}
             >
-                ASCII
+                {t('common:ascii') as string}
             </button>
             <button
                 type="button"
@@ -38,7 +41,7 @@ export function SegmentedSwitch({ value, onChange, className, size = 'sm' }: Seg
                         : "text-muted-foreground hover:text-foreground"
                 )}
             >
-                HEX
+                {t('common:hex') as string}
             </button>
         </div>
     );

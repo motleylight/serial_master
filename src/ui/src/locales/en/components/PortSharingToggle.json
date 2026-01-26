@@ -1,0 +1,10 @@
+{
+  "componentsMissingTitle": "Components missing, click to manage",
+  "sharedPortSetup": "Shared Port Setup",
+  "sharePortTitle": "Share Port",
+  "sharePortLabel": "Share Port",
+  "sharingActiveTitle": "Sharing Active - Click to Manage",
+  "sharingLabel": "Sharing",
+  "noPorts": "No Ports",
+  "stopSharingTitle": "Stop Sharing"
+}

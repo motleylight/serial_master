@@ -4,7 +4,16 @@
       "Bash(cargo:*)",
       "Bash(npx tauri:*)",
       "Bash(npm run dev)",
-      "Bash(move:*)"
+      "Bash(move:*)",
+      "Bash(dir:*)",
+      "Bash(npm install:*)",
+      "Bash(npx tsc:*)",
+      "Bash(npm run type-check:*)",
+      "Bash(npm run lint)",
+      "Bash(npm run lint:*)",
+      "Bash(node:*)",
+      "Bash(npx eslint:*)",
+      "Bash(npm run build:*)"
     ]
   }
 }

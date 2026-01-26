@@ -44,37 +44,37 @@ export class SerialService {
         return invoke('connect', { config });
     }
 
-    static async disconnect(): Promise<void> {
+    static async disconnect(portName: string): Promise<void> {
         if (!isTauri()) {
-            console.log("Mock Disconnect");
+            console.log(`Mock Disconnect: ${portName}`);
             mockConnected = false;
             return Promise.resolve();
         }
-        return invoke('disconnect');
+        return invoke('disconnect', { portName });
     }
 
-    static async send(content: Uint8Array | number[]): Promise<void> {
+    static async send(portName: string, content: Uint8Array | number[]): Promise<void> {
         if (!isTauri()) {
-            console.log("Mock Send:", content);
+            console.log(`Mock Send [${portName}]:`, content);
             return Promise.resolve();
         }
-        return invoke('send', { content: Array.from(content) });
+        return invoke('send', { portName, content: Array.from(content) });
     }
 
-    static async listen(callback: (data: Uint8Array) => void): Promise<UnlistenFn> {
+    static async listen(callback: (portId: string, data: Uint8Array) => void): Promise<UnlistenFn> {
         if (!isTauri()) {
             // Mock data intervals
             const interval = setInterval(() => {
                 if (mockConnected) {
                     const mockData = new Uint8Array([72, 101, 108, 108, 111]); // "Hello"
-                    callback(mockData);
+                    callback("MOCK_PORT", mockData);
                 }
             }, 1000);
             return Promise.resolve(() => clearInterval(interval));
         }
-        return listen<number[]>('serial-data', (event) => {
+        return listen<{ id: string, data: number[] }>('serial-data', (event) => {
             // Ensure we pass a Uint8Array to the app, as Tauri/serde sends Vec<u8> as number[]
-            callback(new Uint8Array(event.payload));
+            callback(event.payload.id, new Uint8Array(event.payload.data));
         });
     }
 }

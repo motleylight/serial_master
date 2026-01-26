@@ -9,6 +9,7 @@ import {
 // We keep the CSS import if there are global styles or animations we missed, 
 // but currently it should be mostly handled by Tailwind.
 import './PortSharingDialog.css';
+import { useI18n } from '../i18n/hooks';
 
 interface PortSharingDialogProps {
     isOpen: boolean;
@@ -27,6 +28,7 @@ export const PortSharingDialog: React.FC<PortSharingDialogProps> = ({
     currentPhysicalPort,
     currentBaudRate
 }) => {
+    const { t } = useI18n();
     const [activeTab, setActiveTab] = useState<'share' | 'manage'>('share');
     const [status, setStatus] = useState<SharingStatus | null>(null);
     const [pairs, setPairs] = useState<PortPair[]>([]);
@@ -150,7 +152,7 @@ export const PortSharingDialog: React.FC<PortSharingDialogProps> = ({
     };
 
     const handleRemovePair = async (id: number) => {
-        if (!confirm('确定要删除这个克隆端口吗？这将移除对应的虚拟串口对。')) return;
+        if (!confirm(t('components:PortSharingDialog.confirmDelete') as string)) return;
         setLoading(true);
         try {
             await PortSharingService.removeVirtualPair(id);
@@ -177,11 +179,11 @@ export const PortSharingDialog: React.FC<PortSharingDialogProps> = ({
     }
 
     const getPortDetails = (portName: string | undefined) => {
-        if (!portName) return { name: "Not Connected", desc: "" };
+        if (!portName) return { name: t('components:PortSharingDialog.notConnected') as string, desc: "" };
         const info = allPorts.find(p => p.port_name === portName);
         return {
             name: portName,
-            desc: info?.product_name || "Serial Device"
+            desc: info?.product_name || t('components:PortSharingDialog.serialDevice') as string
         };
     };
 
@@ -196,13 +198,13 @@ export const PortSharingDialog: React.FC<PortSharingDialogProps> = ({
             {pairs.length === 0 && (
                 <div className="p-8 text-center text-muted-foreground flex flex-col items-center gap-2">
                     <Cable className="w-8 h-8 opacity-20" />
-                    <span>暂无克隆端口 (No Clone Ports)</span>
+                    <span>{t('components:PortSharingDialog.noClonePorts') as string}</span>
                     <button
                         onClick={handleCreatePair}
                         disabled={loading}
                         className="text-primary hover:underline text-sm"
                     >
-                        点击新建 (Create New)
+                        {t('components:PortSharingDialog.createNew') as string}
                     </button>
                 </div>
             )}
@@ -246,7 +248,7 @@ export const PortSharingDialog: React.FC<PortSharingDialogProps> = ({
                             <div className="flex flex-col">
                                 <div className="flex items-center gap-2">
                                     <span className="font-semibold text-foreground font-mono">{pair.port_a}</span>
-                                    <span className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded h-4 flex items-center">Clone</span>
+                                    <span className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded h-4 flex items-center">{t('components:PortSharingDialog.clone') as string}</span>
                                 </div>
                                 <div className="text-xs text-muted-foreground" title={getPortDetails(pair.port_a).desc}>
                                     {getPortDetails(pair.port_a).desc}
@@ -321,7 +323,7 @@ export const PortSharingDialog: React.FC<PortSharingDialogProps> = ({
             return (
                 <div className="w-full h-full flex items-center justify-center p-8 bg-muted/5 rounded-lg border border-border text-muted-foreground flex-col gap-3">
                     <Cable className="w-10 h-10 opacity-20" />
-                    <span>Select clone ports to view topology</span>
+                    <span>{t('components:PortSharingDialog.selectClonePortsToViewTopology') as string}</span>
                 </div>
             );
         }
@@ -359,12 +361,12 @@ export const PortSharingDialog: React.FC<PortSharingDialogProps> = ({
                                 isSharing ? "border-primary text-primary shadow-primary/10 ring-2 ring-primary/5" : "border-border text-muted-foreground"
                             )}>
                                 <RefreshCw className={cn("w-3 h-3", isSharing && "text-primary animate-spin-slow")} />
-                                <span>Bridge</span>
+                                <span>{t('components:PortSharingDialog.bridge') as string}</span>
                             </div>
                             {/* Pass-through Label (Above Bridge) */}
                             {isSharing && (
                                 <div className="absolute -top-8 whitespace-nowrap text-[9px] text-primary font-medium bg-primary/10 px-2 py-0.5 rounded border border-primary/20">
-                                    Pass-through
+                                    {t('components:PortSharingDialog.passThrough') as string}
                                 </div>
                             )}
                         </div>
@@ -400,7 +402,7 @@ export const PortSharingDialog: React.FC<PortSharingDialogProps> = ({
                                         isSharing ? "border-purple-400 shadow-purple-500/20" : "border-border"
                                     )}>
                                         {pair.port_a}
-                                        <span className="text-[9px] text-muted-foreground bg-muted/30 px-1 rounded mt-0.5">Virtual</span>
+                                        <span className="text-[9px] text-muted-foreground bg-muted/30 px-1 rounded mt-0.5">{t('components:PortSharingDialog.virtual') as string}</span>
                                         {/* Connector Left (Input) */}
                                         <div className={cn("absolute -left-1 w-2 h-2 rounded-full border border-white top-1/2 -translate-y-1/2", isSharing ? "bg-purple-500" : "bg-muted")} />
 
@@ -442,7 +444,7 @@ export const PortSharingDialog: React.FC<PortSharingDialogProps> = ({
                                     isSharing ? "border-green-200" : "text-muted-foreground"
                                 )} style={{ color: isSharing ? '#000000' : undefined }}>
                                     <Monitor className="w-3 h-3 fill-current" />
-                                    3rd Party App
+                                    {t('components:PortSharingDialog.thirdPartyApp') as string}
                                 </div>
 
                                 {/* Virtual B Box */}
@@ -450,7 +452,7 @@ export const PortSharingDialog: React.FC<PortSharingDialogProps> = ({
                                     isSharing ? "border-green-500 shadow-green-500/20" : "border-border"
                                 )}>
                                     {pair.port_b}
-                                    <span className="text-[9px] text-muted-foreground">Virtual</span>
+                                    <span className="text-[9px] text-muted-foreground">{t('components:PortSharingDialog.virtual') as string}</span>
                                     {/* Connector Left */}
                                     <div className={cn("absolute -left-1.5 w-3 h-3 rounded-full border-2 border-white top-1/2 -translate-y-1/2", isSharing ? "bg-green-500" : "bg-muted")} />
                                 </div>
@@ -473,8 +475,8 @@ export const PortSharingDialog: React.FC<PortSharingDialogProps> = ({
                             <Share2 className="w-5 h-5 text-primary" />
                         </div>
                         <div>
-                            <h3 className="font-semibold text-lg leading-none">Port Sharing (Clone)</h3>
-                            <p className="text-xs text-muted-foreground mt-1">Share one physical port with multiple applications</p>
+                            <h3 className="font-semibold text-lg leading-none">{t('components:PortSharingDialog.title') as string}</h3>
+                            <p className="text-xs text-muted-foreground mt-1">{t('components:PortSharingDialog.description') as string}</p>
                         </div>
                     </div>
                     <button
@@ -496,7 +498,7 @@ export const PortSharingDialog: React.FC<PortSharingDialogProps> = ({
                                 : "border-transparent text-muted-foreground hover:text-foreground hover:border-border"
                         )}
                     >
-                        Configuration
+                        {t('components:PortSharingDialog.configuration') as string}
                     </button>
                     <button
                         onClick={() => setActiveTab('manage')}
@@ -507,7 +509,7 @@ export const PortSharingDialog: React.FC<PortSharingDialogProps> = ({
                                 : "border-transparent text-muted-foreground hover:text-foreground hover:border-border"
                         )}
                     >
-                        Topology View
+                        {t('components:PortSharingDialog.topologyView') as string}
                     </button>
                 </div>
 
@@ -517,7 +519,7 @@ export const PortSharingDialog: React.FC<PortSharingDialogProps> = ({
                         <div className="absolute inset-0 z-20 bg-background/80 backdrop-blur-[1px] flex items-center justify-center">
                             <div className="flex flex-col items-center gap-3">
                                 <RefreshCw className="w-8 h-8 text-primary animate-spin" />
-                                <span className="text-sm font-medium text-muted-foreground">Processing...</span>
+                                <span className="text-sm font-medium text-muted-foreground">{t('components:PortSharingDialog.processing') as string}</span>
                             </div>
                         </div>
                     )}
@@ -533,8 +535,8 @@ export const PortSharingDialog: React.FC<PortSharingDialogProps> = ({
                         <div className="mb-4 p-3 bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 rounded-md flex items-start gap-2 text-sm">
                             <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
                             <div className="flex flex-col gap-1">
-                                <span className="font-medium">Missing Dependencies</span>
-                                {!com0comInstalled && <span>• com0com driver is not found. Virtual ports cannot be created.</span>}
+                                <span className="font-medium">{t('components:PortSharingDialog.missingDependencies') as string}</span>
+                                {!com0comInstalled && <span>• {t('components:PortSharingDialog.com0comNotFound') as string}</span>}
                             </div>
                         </div>
                     )}
@@ -543,7 +545,7 @@ export const PortSharingDialog: React.FC<PortSharingDialogProps> = ({
                         <div className="flex-1 min-h-0 flex flex-col gap-6">
                             {/* Source Port Section */}
                             <div className="flex flex-col gap-2">
-                                <label className="text-sm font-medium text-muted-foreground uppercase tracking-wider text-[10px]">Source Physical Port</label>
+                                <label className="text-sm font-medium text-muted-foreground uppercase tracking-wider text-[10px]">{t('components:PortSharingDialog.sourcePhysicalPort') as string}</label>
                                 <div className="flex items-center gap-3 p-3 border border-border rounded-md bg-card">
                                     <Monitor className={cn("w-5 h-5", currentPhysicalPort ? "text-primary" : "text-muted-foreground")} />
                                     <div className="flex-1">
@@ -553,11 +555,11 @@ export const PortSharingDialog: React.FC<PortSharingDialogProps> = ({
                                         <div className="text-xs text-muted-foreground">
                                             {currentPhysicalPort
                                                 ? `${physicalDetails.desc}`
-                                                : "Connect a port in the main window first"}
+                                                : t('components:PortSharingDialog.connectPortFirst') as string}
                                         </div>
                                     </div>
                                     <div className="px-3 py-1 rounded-full text-xs font-medium bg-muted text-muted-foreground border border-border">
-                                        Primary
+                                        {t('components:PortSharingDialog.primary') as string}
                                     </div>
                                 </div>
                             </div>
@@ -565,13 +567,13 @@ export const PortSharingDialog: React.FC<PortSharingDialogProps> = ({
                             {/* Clone Ports Section */}
                             <div className="flex-1 flex flex-col gap-2 min-h-0 bg-card">
                                 <div className="flex items-center justify-between">
-                                    <label className="text-sm font-medium text-muted-foreground uppercase tracking-wider text-[10px]">Virtual Clone Ports</label>
+                                    <label className="text-sm font-medium text-muted-foreground uppercase tracking-wider text-[10px]">{t('components:PortSharingDialog.virtualClonePorts') as string}</label>
                                     <button
                                         onClick={handleCreatePair}
                                         disabled={loading || status?.enabled}
                                         className="text-xs flex items-center gap-1 text-primary hover:underline disabled:opacity-50 disabled:no-underline"
                                     >
-                                        <Plus className="w-3 h-3" /> Add New Clone
+                                        <Plus className="w-3 h-3" /> {t('components:PortSharingDialog.addNewClone') as string}
                                     </button>
                                 </div>
                                 <div className="flex-1 overflow-y-auto">
@@ -588,7 +590,7 @@ export const PortSharingDialog: React.FC<PortSharingDialogProps> = ({
                                         className="h-10 px-6 bg-primary text-primary-foreground hover:bg-primary/90 rounded-md flex items-center gap-2 font-medium shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                                     >
                                         <Zap className="w-4 h-4 fill-current" />
-                                        Start Sharing
+                                        {t('components:PortSharingDialog.startSharing') as string}
                                     </button>
                                 ) : (
                                     <button
@@ -596,7 +598,7 @@ export const PortSharingDialog: React.FC<PortSharingDialogProps> = ({
                                         className="h-10 px-6 bg-destructive text-destructive-foreground hover:bg-destructive/90 rounded-md flex items-center gap-2 font-medium shadow-sm transition-colors"
                                     >
                                         <Activity className="w-4 h-4" />
-                                        Stop Sharing
+                                        {t('components:PortSharingDialog.stopSharing') as string}
                                     </button>
                                 )}
                             </div>
@@ -607,13 +609,13 @@ export const PortSharingDialog: React.FC<PortSharingDialogProps> = ({
                             <div className="mt-4 p-4 bg-muted/30 rounded-lg text-sm text-muted-foreground space-y-2 border border-border/50">
                                 <h4 className="font-semibold text-foreground flex items-center gap-2">
                                     <Activity className="w-4 h-4" />
-                                    How it works
+                                    {t('components:PortSharingDialog.howItWorks') as string}
                                 </h4>
                                 <ul className="list-disc pl-4 space-y-1 text-xs">
-                                    <li>SerialUtil maintains the exclusive connection to the physical port.</li>
-                                    <li>Data received from the physical port is bridged to all active virtual clone ports.</li>
-                                    <li>Any data sent to a clone port by other applications is forwarded to the physical port.</li>
-                                    <li>You can connect up to 3rd party software (e.g. Serial Plotter, Terminal) to the clone ports simultaneously.</li>
+                                    <li>{t('components:PortSharingDialog.howItWorksStep1') as string}</li>
+                                    <li>{t('components:PortSharingDialog.howItWorksStep2') as string}</li>
+                                    <li>{t('components:PortSharingDialog.howItWorksStep3') as string}</li>
+                                    <li>{t('components:PortSharingDialog.howItWorksStep4') as string}</li>
                                 </ul>
                             </div>
                         </div>

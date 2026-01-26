@@ -1,0 +1,38 @@
+{
+  "tooltips": {
+    "clearOutput": "Clear Output",
+    "loadLog": "Load Log",
+    "saveLog": "Save Log",
+    "toggleTimestampInfoSys": "Toggle Timestamp & Info & SYS messages",
+    "ctrlFForSearchMode": "Ctrl+F for Search mode",
+    "regexMode": "Regex mode",
+    "plainTextMode": "Plain text mode",
+    "caseSensitive": "Case sensitive",
+    "caseInsensitive": "Case insensitive",
+    "crossLineAllowed": "Cross-line allowed",
+    "enableCrossLine": "Enable cross-line",
+    "searchIncludesType": "Search includes type (RX/TX/SYS/ERR)",
+    "searchContentOnly": "Search content only",
+    "contextLines": "Context lines",
+    "numberOfContextLines": "Number of context lines around matches",
+    "hideControlCharacters": "Hide Control Characters",
+    "showControlCharacters": "Show Control Characters (CR/LF)",
+    "wordWrapOn": "Word Wrap On",
+    "wordWrapOff": "Word Wrap Off",
+    "autoScrollOn": "Auto Scroll On",
+    "autoScrollOff": "Auto Scroll Off"
+  },
+  "placeholders": {
+    "filterRxTx": "Filter (RX/TX ...)...",
+    "filterRegex": "Filter regex...",
+    "filter": "Filter..."
+  },
+  "labels": {
+    "info": "Info",
+    "ctx": "Ctx:",
+    "results": "results"
+  },
+  "buttons": {
+    "autoScroll": "Auto Scroll"
+  }
+}

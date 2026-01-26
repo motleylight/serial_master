@@ -1,18 +1,73 @@
-# 发送ASCII
-AT+ENABLELOG
 
-# 发送ASCII2
-AT+DISABLELOG
+# 打开
+AT+OKK
+
+# 关闭
+AT+CLOSE
+
+# 发送脚本
+```js
+log("Starting Loop...");
+for(let i = 1; i <= 5; i++) {
+    log("Count: " + i);
+    send([0xAA, i]); 
+    delay(500); // 500ms delay
+}
+```
+
+# 打开
+AT+OKK
+
+# 关闭
+AT+CLOSE
 
 # 发送hex
 *01 02 03 04*
 
-# 循环延迟发送脚本
+# 发送脚本
 ```js
 log("Starting Loop...");
-for(let i = 0; i < 2; i++) {
-    log(cmd[i]);
-    send(cmd[i]); 
-    delay(1000); // 500ms delay
+for(let i = 1; i <= 5; i++) {
+    log("Count: " + i);
+    send([0xAA, i]); 
+    delay(500); // 500ms delay
+}
+```
+
+# 打开
+AT+OKK
+
+# 关闭
+AT+CLOSE
+
+# 发送hex
+*01 02 03 04*
+
+# 发送脚本
+```js
+log("Starting Loop...");
+for(let i = 1; i <= 5; i++) {
+    log("Count: " + i);
+    send([0xAA, i]); 
+    delay(500); // 500ms delay
+}
+```
+
+# 打开
+AT+OKK
+
+# 关闭
+AT+CLOSE
+
+# 发送hex
+*01 02 03 04*
+
+# 发送脚本
+```js
+log("Starting Loop...");
+for(let i = 1; i <= 5; i++) {
+    log("Count: " + i);
+    send([0xAA, i]); 
+    delay(500); // 500ms delay
 }
 ```

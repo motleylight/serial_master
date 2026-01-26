@@ -1,0 +1,10 @@
+{
+  "tooltips": {
+    "removePort": "Remove Port"
+  },
+  "labels": {
+    "tx": "TX",
+    "sys": "SYS",
+    "err": "ERR"
+  }
+}

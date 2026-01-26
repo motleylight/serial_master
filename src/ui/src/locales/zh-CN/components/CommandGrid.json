@@ -1,0 +1,26 @@
+{
+  "tooltips": {
+    "dragToReorder": "拖动重新排序",
+    "runScript": "运行脚本",
+    "send": "发送",
+    "collapse": "折叠",
+    "expand": "展开",
+    "delete": "删除",
+    "clickToExpandScript": "点击展开脚本"
+  },
+  "placeholders": {
+    "commandName": "命令名称",
+    "javascriptCode": "JavaScript 代码...",
+    "hexData": "十六进制数据（例如 AA 55）",
+    "textData": "文本数据"
+  },
+  "status": {
+    "scriptRunning": "脚本运行中..."
+  },
+  "buttons": {
+    "addCommand": "添加命令"
+  },
+  "comments": {
+    "emptyScript": "// 空脚本"
+  }
+}

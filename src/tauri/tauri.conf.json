@@ -1,7 +1,7 @@
 {
   "$schema": "../../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "SerialUtil",
-  "version": "0.4.0",
+  "version": "0.6.0",
   "identifier": "com.serialutil.app",
   "build": {
     "frontendDist": "../ui/dist",
@@ -12,8 +12,8 @@
   "app": {
     "windows": [
       {
-        "title": "SerialUtil v0.4.0",
-        "width": 1100,
+        "title": "SerialUtil v0.6.0",
+        "width": 1240,
         "height": 768,
         "resizable": true,
         "fullscreen": false

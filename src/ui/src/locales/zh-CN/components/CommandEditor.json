@@ -1,0 +1,71 @@
+{
+  "helpPanel": {
+    "title": "editor模式指南",
+    "sections": {
+      "messageFormat": "消息格式",
+      "javascriptAPI": "JavaScript API",
+      "scriptExamples": "脚本示例"
+    },
+    "messageFormatItems": {
+      "commandHeader": "命令标题",
+      "plainTextCommand": "纯文本命令",
+      "hexCommand": "十六进制命令（用*包裹）"
+    },
+    "apiDescription": "使用 ```js 代码块。无需导入。",
+    "apiFunctions": {
+      "send": "send(data)",
+      "recv": "recv(timeout)",
+      "recvHex": "recv_hex(timeout)",
+      "delay": "delay(ms)",
+      "log": "log(msg)",
+      "cmd": "cmd[i]"
+    },
+    "apiDescriptions": {
+      "send": "串口发送接口。data可以是数组或者字符串。字符串可以是ascii文本（以ascii文本形式发送），也可以是本程序自定义标记格式 \"*AA BB*\"（以十六进制形式发送）",
+      "recv": "串口接收接口。等待数据并返回 String（超时返回 null）",
+      "recvHex": "串口接收接口。等待数据并返回 Uint8Array（超时返回 null）",
+      "delay": "等待接口。（例如 delay(1000)）",
+      "log": "日志接口：打印到串口日志，以SYS消息的形式",
+      "cmd": "list变量。用于访问命令管理器中定义的命令"
+    },
+    "examples": {
+      "sendWait": "1. 一发一收",
+      "sendWaitComment1": "发送 AT+VERSION",
+      "sendWaitComment2": "等待字符串响应（1秒超时）",
+      "sendWaitComment3": "resp：",
+      "sendWaitComment4": "overtime - no resp",
+      "loopCommands": "2. 发送多条",
+      "loopCommandsComment1": "broadcast",
+      "loopCommandsComment2": "commands...",
+      "loopCommandsComment3": "200ms 间隔",
+      "loopCommandsComment4": "broadcast complete",
+      "hexHandshake": "3. 一收一发",
+      "hexHandshakeComment1": "发送 0x55 0xAA",
+      "hexHandshakeComment2": "等待 0xAA 0x55 响应（Uint8Array）",
+      "hexHandshakeComment3": "handshake success!",
+      "hexHandshakeComment4": "发送 ACK",
+      "hexHandshakeComment5": "illegal handshake"
+    }
+  },
+  "tooltips": {
+    "toggleHelp": "切换帮助",
+    "runScript": "运行脚本",
+    "unsupportedLanguage": "不支持的语言：{{lang}}。仅支持 JS。",
+    "runHex": "运行十六进制",
+    "sendLine": "发送行",
+    "unfold": "展开",
+    "fold": "折叠"
+  },
+  "status": {
+    "runningScript": "正在运行脚本...",
+    "stop": "停止"
+  },
+  "bottomHelp": {
+    "text": "#:标题  *:hex  无标记:ascii  ```:js脚本",
+    "helpText": "帮助"
+  },
+  "errors": {
+    "invalidHexLength": "十六进制长度无效",
+    "unsupportedLanguage": "不支持的语言：{{lang}}。请使用 'js' 或留空。"
+  }
+}

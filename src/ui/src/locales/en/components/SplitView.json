@@ -1,0 +1,20 @@
+{
+  "status": {
+    "selectPortBelow": "Select a port below",
+    "openingPort": "Opening {{portId}}..."
+  },
+  "tooltips": {
+    "showShortcuts": "Show Shortcuts",
+    "hideShortcuts": "Hide Shortcuts",
+    "refreshPorts": "Refresh Ports"
+  },
+  "selectOptions": {
+    "dashDash": "--"
+  },
+  "buttons": {
+    "add": "Add"
+  },
+  "errors": {
+    "failedToGetPorts": "Failed to get ports:"
+  }
+}

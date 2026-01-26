@@ -1,0 +1,11 @@
+{
+  "lineEndLabel": "行结束符:",
+  "optionNone": "无",
+  "optionLF": "\\n (LF)",
+  "optionCR": "\\r (CR)",
+  "optionCRLF": "\\r\\n (CRLF)",
+  "placeholderHex": "输入十六进制 (例如: AA BB CC)",
+  "placeholderText": "输入要发送的文本...",
+  "sendButton": "发送",
+  "invalidHexError": "无效的十六进制字符串"
+}

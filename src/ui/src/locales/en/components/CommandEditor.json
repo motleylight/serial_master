@@ -1,0 +1,49 @@
+{
+  "helpPanel": {
+    "title": "Commands & Scripting Guide",
+    "sections": {
+      "messageFormat": "Message Format",
+      "javascriptAPI": "JavaScript API",
+      "scriptExamples": "Script Examples"
+    },
+    "messageFormatItems": {
+      "commandHeader": "# Name: Command Header",
+      "plainTextCommand": "Hello: Plain Text Command",
+      "hexCommand": "*AA BB*: Hex Command (wrapped in asterisks)"
+    },
+    "apiDescription": "Use ```js blocks. No imports needed.",
+    "apiFunctions": {
+      "send": "send(data)",
+      "recv": "recv(timeout)",
+      "recvHex": "recv_hex(timeout)",
+      "delay": "delay(ms)",
+      "log": "log(msg)",
+      "cmd": "cmd[i]"
+    },
+    "examples": {
+      "sendWait": "1. Send & Wait (AT Command)",
+      "loopCommands": "2. Loop Commands",
+      "hexHandshake": "3. Hex Handshake"
+    }
+  },
+  "tooltips": {
+    "toggleHelp": "Toggle Help",
+    "runScript": "Run Script",
+    "unsupportedLanguage": "Unsupported language: {{lang}}. Only JS is supported.",
+    "runHex": "Run Hex",
+    "sendLine": "Send Line",
+    "unfold": "Unfold",
+    "fold": "Fold"
+  },
+  "status": {
+    "runningScript": "Running Script...",
+    "stop": "Stop"
+  },
+  "bottomHelp": {
+    "text": "# Header &nbsp; *Hex* &nbsp; ```js Script"
+  },
+  "errors": {
+    "invalidHexLength": "Invalid Hex Length",
+    "unsupportedLanguage": "Unsupported language: {{lang}}. Please use 'js' or leave empty."
+  }
+}
