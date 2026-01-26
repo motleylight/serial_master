@@ -116,7 +116,7 @@ export const SearchOverlay = ({
                             "w-6 h-6 flex items-center justify-center rounded text-xs font-mono font-bold transition-colors",
                             isRegex ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
                         )}
-                        title={isRegex ? t('components:TerminalContainer.tooltips.regexMode') as string : t('components:TerminalContainer.tooltips.plainTextMode') as string}
+                        title={isRegex ? t('components:TerminalContainer.tooltips.plainTextMode') as string : t('components:TerminalContainer.tooltips.regexMode') as string}
                     >
                         .*
                     </button>
@@ -128,7 +128,7 @@ export const SearchOverlay = ({
                                     "w-6 h-6 flex items-center justify-center rounded text-xs font-bold transition-colors",
                                     caseSensitive ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
                                 )}
-                                title={caseSensitive ? t('components:TerminalContainer.tooltips.caseSensitive') as string : t('components:TerminalContainer.tooltips.caseInsensitive') as string}
+                                title={caseSensitive ? t('components:TerminalContainer.tooltips.caseInsensitive') as string : t('components:TerminalContainer.tooltips.caseSensitive') as string}
                             >
                                 Aa
                             </button>
@@ -138,7 +138,7 @@ export const SearchOverlay = ({
                                     "w-6 h-6 flex items-center justify-center rounded transition-colors",
                                     enableCrossLine ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
                                 )}
-                                title={enableCrossLine ? t('components:TerminalContainer.tooltips.crossLineAllowed') as string : t('components:TerminalContainer.tooltips.enableCrossLine') as string}
+                                title={enableCrossLine ? t('components:TerminalContainer.tooltips.enableCrossLine') as string : t('components:TerminalContainer.tooltips.crossLineAllowed') as string}
                             >
                                 <span className="font-mono text-xs font-bold">\n</span>
                             </button>
@@ -150,7 +150,7 @@ export const SearchOverlay = ({
                             "w-6 h-6 flex items-center justify-center rounded text-[10px] font-bold transition-colors",
                             includeTypeInSearch ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
                         )}
-                        title={includeTypeInSearch ? t('components:TerminalContainer.tooltips.searchIncludesType') as string : t('components:TerminalContainer.tooltips.searchContentOnly') as string}
+                        title={includeTypeInSearch ? t('components:TerminalContainer.tooltips.searchContentOnly') as string : t('components:TerminalContainer.tooltips.searchIncludesType') as string}
                     >
                         @
                     </button>

@@ -905,7 +905,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                                     "disabled:opacity-50 disabled:cursor-not-allowed",
                                     isRegex ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
                                 )}
-                                title={isRegex ? t('components:TerminalContainer.tooltips.regexMode') as string : t('components:TerminalContainer.tooltips.plainTextMode') as string}
+                                title={isRegex ? t('components:TerminalContainer.tooltips.plainTextMode') as string : t('components:TerminalContainer.tooltips.regexMode') as string}
                             >
                                 .*
                             </button>
@@ -918,7 +918,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                                             "disabled:opacity-50 disabled:cursor-not-allowed",
                                             caseSensitive ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
                                         )}
-                                        title={caseSensitive ? t('components:TerminalContainer.tooltips.caseSensitive') as string : t('components:TerminalContainer.tooltips.caseInsensitive') as string}
+                                        title={caseSensitive ? t('components:TerminalContainer.tooltips.caseInsensitive') as string : t('components:TerminalContainer.tooltips.caseSensitive') as string}
                                     >
                                         Aa
                                     </button>
@@ -929,7 +929,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                                             "disabled:opacity-50 disabled:cursor-not-allowed",
                                             enableCrossLine ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
                                         )}
-                                        title={enableCrossLine ? t('components:TerminalContainer.tooltips.crossLineAllowed') as string : t('components:TerminalContainer.tooltips.enableCrossLine') as string}
+                                        title={enableCrossLine ? t('components:TerminalContainer.tooltips.enableCrossLine') as string : t('components:TerminalContainer.tooltips.crossLineAllowed') as string}
                                     >
                                         <span className="font-mono text-xs font-bold">\n</span>
                                     </button>
@@ -942,7 +942,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                                     "disabled:opacity-50 disabled:cursor-not-allowed",
                                     includeTypeInSearch ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-black/5"
                                 )}
-                                title={includeTypeInSearch ? t('components:TerminalContainer.tooltips.searchIncludesType') as string : t('components:TerminalContainer.tooltips.searchContentOnly') as string}
+                                title={includeTypeInSearch ? t('components:TerminalContainer.tooltips.searchContentOnly') as string : t('components:TerminalContainer.tooltips.searchIncludesType') as string}
                             >
                                 @
                             </button>
@@ -991,7 +991,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                                 "p-1 rounded transition-colors",
                                 wordWrap ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-black/5"
                             )}
-                            title={wordWrap ? t('wordWrapOn') as string : t('wordWrapOff') as string}
+                            title={wordWrap ? t('wordWrapOff') as string : t('wordWrapOn') as string}
                         >
                             <WrapText className="w-4 h-4" />
                         </button>
@@ -1010,7 +1010,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                                 "px-1.5 py-0.5 rounded text-[9px] font-medium border border-transparent transition-colors flex flex-col items-center leading-tight",
                                 autoScroll ? "bg-primary/10 text-primary border-primary/20" : "text-muted-foreground hover:bg-black/5"
                             )}
-                            title={autoScroll ? t('autoScrollOn') as string : t('autoScrollOff') as string}
+                            title={autoScroll ? t('autoScrollOff') as string : t('autoScrollOn') as string}
                         >
                             <span>{t('auto') as string}</span>
                             <span>{t('scroll') as string}</span>
