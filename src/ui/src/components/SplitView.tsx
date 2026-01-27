@@ -411,13 +411,16 @@ export function SplitView({
                                     }}
                                     disabled={!pane.portId}
                                     className={cn(
-                                        "h-7 w-7 flex items-center justify-center hover:bg-accent rounded border border-border bg-background transition-colors",
-                                        port?.connected ? "text-red-500 hover:text-red-600 hover:bg-red-50" : "text-green-600 hover:text-green-700 hover:bg-green-50",
-                                        !pane.portId && "opacity-50 cursor-not-allowed text-muted-foreground"
+                                        "h-7 w-7 flex items-center justify-center rounded transition-all shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring border",
+                                        !pane.portId
+                                            ? "opacity-50 cursor-not-allowed bg-muted text-muted-foreground border-border/50"
+                                            : port?.connected
+                                                ? "bg-background border-green-500/50 text-green-600 hover:bg-green-50 dark:hover:bg-green-950/30 shadow-sm"
+                                                : "bg-background border-border text-muted-foreground hover:bg-accent hover:text-foreground shadow-sm"
                                     )}
                                     title={port?.connected ? t('components:ControlPanel.disconnect') : t('components:ControlPanel.connect')}
                                 >
-                                    {port?.connected ? <Link2Off className="w-3.5 h-3.5" /> : <Link className="w-3.5 h-3.5" />}
+                                    {port?.connected ? <Link className="w-3.5 h-3.5" /> : <Link2Off className="w-3.5 h-3.5" />}
                                 </button>
                             </div>
 

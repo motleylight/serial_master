@@ -176,7 +176,7 @@ const SortableCommandItem = ({
                 <div className="w-full relative min-h-0">
                     {(cmd.isScript && !isExpanded) ? (
                         <div
-                            className="w-full bg-muted/60 rounded border border-transparent px-1.5 py-1 font-mono text-[10px] text-blue-600 truncate cursor-pointer hover:bg-muted/80 transition-colors select-none"
+                            className="w-full bg-muted/60 rounded border border-transparent px-1.5 py-1 font-mono text-xs text-blue-600 truncate cursor-pointer hover:bg-muted/80 transition-colors select-none"
                             onClick={() => setIsExpanded(true)}
                             title={t('components:CommandGrid.tooltips.clickToExpandScript') as string}
                         >
@@ -189,7 +189,7 @@ const SortableCommandItem = ({
                         <textarea
                             ref={textareaRef}
                             className={cn(
-                                "w-full bg-muted/60 rounded border border-transparent hover:border-border/60 focus:border-primary/50 focus:bg-background focus:outline-none px-1.5 py-1 font-mono text-[10px] leading-relaxed transition-all resize-none overflow-hidden block",
+                                "w-full bg-muted/60 rounded border border-transparent hover:border-border/60 focus:border-primary/50 focus:bg-background focus:outline-none px-1.5 py-1 font-mono text-xs leading-relaxed transition-all resize-none overflow-hidden block",
                                 wordWrap === 'on' ? 'whitespace-pre-wrap' : 'whitespace-pre',
                                 cmd.isScript && "text-blue-600"
                             )}
