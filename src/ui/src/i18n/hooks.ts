@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useEffect, useState } from 'react';
-import i18n from './config';
+import './config';
 
 /**
  * 自定义国际化hook，提供常用功能
@@ -54,22 +54,22 @@ export function useI18n() {
   /**
    * 带参数和命名空间的翻译函数
    */
-  const translate = (key: string, options?: any) => {
-    return t(key, options);
+  const translate = (key: string, options?: any): string => {
+    return t(key, options) as string;
   };
 
   /**
    * 带命名空间的翻译函数
    */
-  const translateNS = (ns: string, key: string, options?: any) => {
-    return t(`${ns}:${key}`, options);
+  const translateNS = (ns: string, key: string, options?: any): string => {
+    return t(`${ns}:${key}`, options) as string;
   };
 
   /**
    * 获取插值翻译
    */
-  const interpolate = (key: string, values: Record<string, any>) => {
-    return t(key, values);
+  const interpolate = (key: string, values: Record<string, any>): string => {
+    return t(key, values) as string;
   };
 
   return {

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { PortState } from '../store/serialStore';
 import { TerminalContainer } from './Terminal/TerminalContainer';
 import { TerminalConfig, SplitPaneConfig } from '../hooks/useAppConfig';
-import { ChevronDown, Send, Plus, RefreshCw, ChevronUp } from 'lucide-react';
+import { ChevronDown, Send, Plus, RefreshCw, ChevronUp, Link, Link2Off } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { SerialService, SerialPortInfo } from '../services/ipc';
 import { CommandInput, AutocompleteItem } from './CommandInput';
@@ -31,6 +31,10 @@ interface SplitViewProps {
     availableFiles?: string[];
     filePath?: string;
     onFileChange?: (path: string) => void;
+
+    // Connection Control
+    onConnect?: (portId: string) => void;
+    onDisconnect?: (portId: string) => void;
 }
 
 interface SplitPaneState {
@@ -59,7 +63,9 @@ export function SplitView({
     layoutMode = 'split2x2',
     availableFiles,
     filePath,
-    onFileChange
+    onFileChange,
+    onConnect,
+    onDisconnect
 }: SplitViewProps) {
     const { t } = useI18n();
     const openPortIds = Object.keys(ports);
@@ -252,6 +258,7 @@ export function SplitView({
                             <div className="flex-1 min-h-0 relative">
                                 {port ? (
                                     <TerminalContainer
+                                        key={`terminal-${pane.portId}-${index}`}
                                         logs={port.logs}
                                         setLogs={() => { }}
                                         onClear={() => pane.portId && onClearLogs?.(pane.portId)}
@@ -392,6 +399,25 @@ export function SplitView({
                                     title={t('components:SplitView.tooltips.refreshPorts')}
                                 >
                                     <RefreshCw className={cn("w-3 h-3", loadingPorts && "animate-spin")} />
+                                </button>
+                                <button
+                                    onClick={() => {
+                                        if (!pane.portId) return;
+                                        if (port?.connected) {
+                                            onDisconnect?.(pane.portId);
+                                        } else {
+                                            onConnect?.(pane.portId);
+                                        }
+                                    }}
+                                    disabled={!pane.portId}
+                                    className={cn(
+                                        "h-7 w-7 flex items-center justify-center hover:bg-accent rounded border border-border bg-background transition-colors",
+                                        port?.connected ? "text-red-500 hover:text-red-600 hover:bg-red-50" : "text-green-600 hover:text-green-700 hover:bg-green-50",
+                                        !pane.portId && "opacity-50 cursor-not-allowed text-muted-foreground"
+                                    )}
+                                    title={port?.connected ? t('components:ControlPanel.disconnect') : t('components:ControlPanel.connect')}
+                                >
+                                    {port?.connected ? <Link2Off className="w-3.5 h-3.5" /> : <Link className="w-3.5 h-3.5" />}
                                 </button>
                             </div>
 

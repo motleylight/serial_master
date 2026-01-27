@@ -323,12 +323,17 @@ function App() {
     logBufferRef.current.get(portId)?.push(newEntry);
   };
 
-  const handleConnect = async (configOverride?: IpcSerialConfig) => {
+  const handleConnect = async (configOverride?: IpcSerialConfig, specificPortId?: string) => {
+    let baseConfig = activePort?.config || serialConfig;
+    if (specificPortId && ports[specificPortId]) {
+      baseConfig = ports[specificPortId].config;
+    }
+
     const configToUse = configOverride
       ? { ...serialConfig, ...configOverride, timeout: configOverride.timeout ?? serialConfig.timeout }
-      : (activePort?.config || serialConfig);
+      : baseConfig;
 
-    const targetPortId = configToUse.port_name;
+    const targetPortId = specificPortId || configToUse.port_name;
 
     try {
       if (!targetPortId) return;
@@ -387,12 +392,13 @@ function App() {
     }
   };
 
-  const handleDisconnect = async () => {
-    if (!activePortId || !activePort) return;
+  const handleDisconnect = async (specificPortId?: string) => {
+    const portIdToDisconnect = specificPortId || activePortId;
+    if (!portIdToDisconnect || !ports[portIdToDisconnect]) return;
 
     try {
-      await SerialService.disconnect(activePortId);
-      setConnected(activePortId, false);
+      await SerialService.disconnect(portIdToDisconnect);
+      setConnected(portIdToDisconnect, false);
 
       await new Promise(resolve => setTimeout(resolve, 200));
       flushLogBuffer();
@@ -406,19 +412,22 @@ function App() {
         type: 'SYS',
         data: "Disconnected"
       };
-      addLogs(activePortId, [disconnectLog]);
+      addLogs(portIdToDisconnect, [disconnectLog]);
 
       // 断开后清理该端口的缓冲区
-      if (logBufferRef.current.has(activePortId)) {
-        logBufferRef.current.delete(activePortId);
+      if (logBufferRef.current.has(portIdToDisconnect)) {
+        logBufferRef.current.delete(portIdToDisconnect);
       }
 
-      setTimeout(() => {
-        updateTerminalConfig({ autoScroll: false });
-      }, 200);
+      // Only update autoScroll if we are disconnecting the active port
+      if (portIdToDisconnect === activePortId) {
+        setTimeout(() => {
+          updateTerminalConfig({ autoScroll: false });
+        }, 200);
+      }
     } catch (e: any) {
       console.error(e);
-      addSystemLog(activePortId, `Disconnect failed: ${e.toString()}`, 'ERR');
+      addSystemLog(portIdToDisconnect, `Disconnect failed: ${e.toString()}`, 'ERR');
     }
   };
 
@@ -603,6 +612,8 @@ function App() {
               setContent={setCommandContent}
               appendMode={config.send.appendMode}
               onSend={handleSendToPort}
+              onConnect={(portId) => handleConnect(undefined, portId)}
+              onDisconnect={(portId) => handleDisconnect(portId)}
               onLog={addSystemLog}
               onOpenPort={(portName) => {
                 // Create port entry and auto-connect
@@ -635,6 +646,7 @@ function App() {
                       <div className="h-full border border-border/40 rounded-md overflow-hidden shadow-inner bg-white relative">
                         {activePortId ? (
                           <TerminalContainer
+                            key={`terminal-${activePortId}`}
                             logs={logs}
                             setLogs={(newLogs) => {
                               if (activePortId && newLogs) {

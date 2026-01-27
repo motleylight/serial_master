@@ -35,6 +35,7 @@ export interface TerminalConfig {
     showControlChars: boolean; // Display \r\n characters
     showMetadata: boolean; // Display timestamp & type info
     includeTypeInSearch: boolean; // Include RX/TX/SYS/ERR type in search
+    scrollPosition?: number; // 滚动位置（像素偏移量）
 }
 
 export interface SendConfig {
@@ -114,6 +115,7 @@ const DEFAULT_CONFIG: AppConfig = {
         showControlChars: false,
         showMetadata: true,
         includeTypeInSearch: false, // Default off
+        scrollPosition: undefined,
     },
     send: {
         hexMode: false,
@@ -143,33 +145,33 @@ const DEFAULT_CONFIG: AppConfig = {
     layout: {
         mode: 'focus',
         splitPanes: [
-            { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 },
-            { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 },
-            { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 },
-            { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 }
+            { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false, scrollPosition: undefined }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 },
+            { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false, scrollPosition: undefined }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 },
+            { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false, scrollPosition: undefined }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 },
+            { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false, scrollPosition: undefined }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 }
         ],
         split1x2: {
             panes: [
-                { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 },
-                { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 }
+                { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false, scrollPosition: undefined }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 },
+                { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false, scrollPosition: undefined }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 }
             ]
         },
         split2x2: {
             panes: [
-                { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 },
-                { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 },
-                { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 },
-                { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 }
+                { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false, scrollPosition: undefined }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 },
+                { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false, scrollPosition: undefined }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 },
+                { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false, scrollPosition: undefined }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 },
+                { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false, scrollPosition: undefined }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 }
             ]
         }
     }
 };
 
 const DEFAULT_PANES: SplitPaneConfig[] = DEFAULT_CONFIG.layout.splitPanes || [
-    { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 },
-    { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 },
-    { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 },
-    { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 }
+    { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false, scrollPosition: undefined }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 },
+    { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false, scrollPosition: undefined }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 },
+    { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false, scrollPosition: undefined }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 },
+    { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false, scrollPosition: undefined }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 }
 ];
 
 export function useAppConfig() {
@@ -398,7 +400,15 @@ export function useAppConfig() {
             setSaveStatus('saving');
             setSaveError(null);
             try {
-                const yamlString = yaml.dump(debouncedConfig);
+                // Create cleaned config without scrollPosition to avoid frequent writes
+                const configToSave = {
+                    ...debouncedConfig,
+                    terminal: {
+                        ...debouncedConfig.terminal,
+                        scrollPosition: undefined
+                    }
+                };
+                const yamlString = yaml.dump(configToSave);
                 await writeTextFile(CONFIG_FILE, yamlString, { baseDir: BaseDirectory.Resource });
                 setSaveStatus('success');
                 setTimeout(() => setSaveStatus('idle'), 2000); // Reset after 2s

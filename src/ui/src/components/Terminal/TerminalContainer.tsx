@@ -367,6 +367,18 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
     const isProgrammaticScrollRef = useRef(false);
     // 用户手动切换 autoScroll 后的冷却时间，防止 handleRowsRendered 覆盖用户选择
     const userManualOverrideRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    // 滚动位置更新的防抖定时器
+    const debouncedScrollUpdate = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    // 清理防抖定时器
+    useEffect(() => {
+        return () => {
+            if (debouncedScrollUpdate.current) {
+                clearTimeout(debouncedScrollUpdate.current);
+            }
+        };
+    }, []);
+
 
     // 动态行高缓存系统
     // key = `${logId}-${containerWidth}`, value = estimated height
@@ -375,6 +387,8 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
     const lastContainerWidthRef = useRef(0);
     // 用于强制刷新 List 的 key
     const [listKey, setListKey] = useState(0);
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const [initialScrollDone, setInitialScrollDone] = useState(false);
 
     // 当容器宽度变化时清空缓存
     useEffect(() => {
@@ -617,9 +631,8 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                 align: 'center',
                 behavior: 'smooth'
             });
-            requestAnimationFrame(() => {
-                isProgrammaticScrollRef.current = false;
-            });
+            // 清除程序性滚动标志
+            isProgrammaticScrollRef.current = false;
         }
     }, [currentMatchIndex, displayMatchedLogIndices]);
 
@@ -637,9 +650,8 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                 align: 'center',
                 behavior: 'smooth'
             });
-            requestAnimationFrame(() => {
-                isProgrammaticScrollRef.current = false;
-            });
+            // 清除程序性滚动标志
+            isProgrammaticScrollRef.current = false;
         }
     }, [currentMatchIndex, displayMatchedLogIndices]);
 
@@ -674,6 +686,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
 
     useEffect(() => {
         // Scroll when logs update
+        if (!initialScrollDone) return; // 等待初始滚动恢复完成
         if (autoScroll && listRef.current && displayLogs.length > 0) {
             isProgrammaticScrollRef.current = true;
             listRef.current.scrollToRow({
@@ -681,14 +694,10 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                 align: 'end',
                 behavior: 'auto'
             });
-            // Use double RAF to ensure scroll events complete before clearing flag
-            requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                    isProgrammaticScrollRef.current = false;
-                });
-            });
+            // 清除程序性滚动标志
+            isProgrammaticScrollRef.current = false;
         }
-    }, [displayLogs.length, autoScroll]);
+    }, [displayLogs.length, autoScroll, initialScrollDone]);
 
     // Handle Container Resize (e.g. Mini Window Toggle)
     useEffect(() => {
@@ -696,21 +705,100 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
         if (!container) return;
 
         const observer = new ResizeObserver(() => {
+            if (!initialScrollDone) return; // 等待初始滚动恢复完成
             if (autoScroll && listRef.current && displayLogs.length > 0) {
-                // Ensure we scroll to bottom when size changes
+                isProgrammaticScrollRef.current = true;
                 requestAnimationFrame(() => {
-                    listRef.current?.scrollToRow({
-                        index: displayLogs.length - 1,
-                        align: 'end',
-                        behavior: 'auto'
-                    });
+                    if (listRef.current) {
+                        listRef.current.scrollToRow({
+                            index: displayLogs.length - 1,
+                            align: 'end',
+                            behavior: 'auto'
+                        });
+                    }
+                    isProgrammaticScrollRef.current = false;
                 });
             }
         });
 
         observer.observe(container);
         return () => observer.disconnect();
-    }, [autoScroll, displayLogs.length]);
+    }, [autoScroll, displayLogs.length, initialScrollDone]);
+
+    const handleScroll = useCallback((event: React.UIEvent<HTMLDivElement>) => {
+        if (!isProgrammaticScrollRef.current) {
+            const scrollOffset = event.currentTarget.scrollTop;
+            if (scrollOffset !== config.scrollPosition) {
+                // 防抖处理，避免频繁触发配置更新
+                if (debouncedScrollUpdate.current) {
+                    clearTimeout(debouncedScrollUpdate.current);
+                }
+                debouncedScrollUpdate.current = setTimeout(() => {
+                    onConfigChange({ scrollPosition: scrollOffset });
+                }, 150); // 150ms防抖，平衡响应性和性能
+            }
+        }
+    }, [onConfigChange, config.scrollPosition]);
+
+    // 重置initialScrollDone当config变化（布局切换）
+    useEffect(() => {
+        setInitialScrollDone(false);
+    }, [config.autoScroll, config.scrollPosition]);
+
+    // 简单直接的滚动恢复逻辑
+    useEffect(() => {
+        // 如果已经完成初始滚动，或者没有日志数据，直接返回
+        if (initialScrollDone || displayLogs.length === 0) {
+            return;
+        }
+
+        // 检查列表引用是否有效
+        if (!listRef.current) {
+            // 如果列表引用无效，等待一段时间后重试
+            const timer = setTimeout(() => {
+                setInitialScrollDone(false); // 触发重试
+            }, 100);
+            return () => clearTimeout(timer);
+        }
+
+        // 设置程序性滚动标志
+        isProgrammaticScrollRef.current = true;
+
+        if (config.autoScroll) {
+            // 自动滚动开启：滚动到底部
+            // 使用requestAnimationFrame确保在下一帧执行
+            requestAnimationFrame(() => {
+                if (listRef.current) {
+                    listRef.current.scrollToRow({
+                        index: displayLogs.length - 1,
+                        align: 'end',
+                        behavior: 'auto'
+                    });
+                }
+                // 标记为已完成
+                setInitialScrollDone(true);
+                // 清除程序性滚动标志
+                isProgrammaticScrollRef.current = false;
+            });
+        } else if (config.scrollPosition !== undefined) {
+            // 自动滚动关闭：恢复保存的位置
+            const scrollPosition = config.scrollPosition;
+            // 使用requestAnimationFrame确保在下一帧执行
+            requestAnimationFrame(() => {
+                if (listRef.current && listRef.current.element) {
+                    // 直接设置滚动位置
+                    listRef.current.element.scrollTop = scrollPosition;
+                }
+                // 标记为已完成
+                setInitialScrollDone(true);
+                // 清除程序性滚动标志
+                isProgrammaticScrollRef.current = false;
+            });
+        } else {
+            // 没有保存的滚动位置，直接标记为完成
+            setInitialScrollDone(true);
+        }
+    }, [displayLogs.length, config.autoScroll, config.scrollPosition, initialScrollDone]);
 
     const handleRowsRendered = useCallback((
         _visibleRows: { startIndex: number; stopIndex: number },
@@ -1075,6 +1163,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                                 overscanCount={10}
                                 style={{ height, width }}
                                 onRowsRendered={handleRowsRendered}
+                                onScroll={handleScroll}
                             />
                         );
                     }}
