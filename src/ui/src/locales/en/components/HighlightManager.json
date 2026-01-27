@@ -1,0 +1,13 @@
+{
+    "title": "Highlight Manager",
+    "description": "Manage keyword highlighting rules for serial logs.",
+    "addRule": "Add Rule",
+    "rules": "rules",
+    "noRules": "No highlight rules defined. Click 'Add Rule' to create one.",
+    "keywordPlaceholder": "Keyword...",
+    "regex": "Regular Expression",
+    "caseSensitive": "Case Sensitive",
+    "scopeGlobal": "Global (All Ports)",
+    "delete": "Delete Rule",
+    "offline": "Offline"
+}

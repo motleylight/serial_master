@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { PortState } from '../store/serialStore';
 import { TerminalContainer } from './Terminal/TerminalContainer';
-import { TerminalConfig, SplitPaneConfig } from '../hooks/useAppConfig';
+import { TerminalConfig, SplitPaneConfig, HighlightRule } from '../hooks/useAppConfig';
 import { ChevronDown, Send, Plus, RefreshCw, ChevronUp, Link, Link2Off } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { SerialService, SerialPortInfo } from '../services/ipc';
@@ -33,8 +33,10 @@ interface SplitViewProps {
     onFileChange?: (path: string) => void;
 
     // Connection Control
+    // Connection Control
     onConnect?: (portId: string) => void;
     onDisconnect?: (portId: string) => void;
+    highlightRules?: HighlightRule[];
 }
 
 interface SplitPaneState {
@@ -65,7 +67,8 @@ export function SplitView({
     filePath,
     onFileChange,
     onConnect,
-    onDisconnect
+    onDisconnect,
+    highlightRules
 }: SplitViewProps) {
     const { t } = useI18n();
     const openPortIds = Object.keys(ports);
@@ -146,6 +149,15 @@ export function SplitView({
             }
         }
     }, [panes, onPanesChange]);
+
+    // Automatically create instances for selected ports if they don't exist
+    useEffect(() => {
+        panes.forEach(pane => {
+            if (pane.portId && !ports[pane.portId] && onOpenPort) {
+                onOpenPort(pane.portId);
+            }
+        });
+    }, [panes, ports, onOpenPort]);
 
     // Sync savedPanes from parent to internal panes state
     useEffect(() => {
@@ -264,6 +276,7 @@ export function SplitView({
                                         onClear={() => pane.portId && onClearLogs?.(pane.portId)}
                                         config={pane.localConfig}
                                         onConfigChange={(updates) => updatePaneConfig(index, updates)}
+                                        highlightRules={highlightRules?.filter(r => r.scope === 'global' || r.scope === pane.portId)}
                                     />
                                 ) : (
                                     <div className="absolute inset-0 flex items-center justify-center text-muted-foreground text-sm bg-muted/10 flex-col gap-2">

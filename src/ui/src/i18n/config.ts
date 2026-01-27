@@ -34,6 +34,7 @@ import zhCNCommandGrid from '../locales/zh-CN/components/CommandGrid.json';
 import zhCNSplitView from '../locales/zh-CN/components/SplitView.json';
 import zhCNMiniTerminal from '../locales/zh-CN/components/MiniTerminal.json';
 import zhCNCommandMini from '../locales/zh-CN/components/CommandMini.json';
+import zhCNHighlightManager from '../locales/zh-CN/components/HighlightManager.json';
 
 import enControlPanel from '../locales/en/components/ControlPanel.json';
 import enConnectionDialog from '../locales/en/components/ConnectionDialog.json';
@@ -51,6 +52,7 @@ import enCommandGrid from '../locales/en/components/CommandGrid.json';
 import enSplitView from '../locales/en/components/SplitView.json';
 import enMiniTerminal from '../locales/en/components/MiniTerminal.json';
 import enCommandMini from '../locales/en/components/CommandMini.json';
+import enHighlightManager from '../locales/en/components/HighlightManager.json';
 
 i18n
   .use(LanguageDetector)
@@ -81,6 +83,7 @@ i18n
           SplitView: zhCNSplitView,
           MiniTerminal: zhCNMiniTerminal,
           CommandMini: zhCNCommandMini,
+          HighlightManager: zhCNHighlightManager,
         }
       },
       en: {
@@ -107,6 +110,7 @@ i18n
           SplitView: enSplitView,
           MiniTerminal: enMiniTerminal,
           CommandMini: enCommandMini,
+          HighlightManager: enHighlightManager,
         }
       }
     },

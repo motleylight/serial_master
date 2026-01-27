@@ -1,7 +1,7 @@
 import { useState, useEffect, KeyboardEvent, useRef } from "react";
 import { SerialService, SerialConfig, SerialPortInfo } from "../services/ipc";
 import { cn } from "../lib/utils";
-import { RefreshCw, Link, Link2Off, Send, ChevronDown, ChevronUp, X, Maximize2 } from "lucide-react";
+import { RefreshCw, Link, Link2Off, Send, ChevronDown, ChevronUp, X, Maximize2, Highlighter, Workflow, MoreHorizontal } from "lucide-react";
 import { HexSwitch } from "./ui/HexSwitch";
 import { PortSelect } from "./ui/PortSelect";
 import { PortSharingToggle } from "./PortSharingToggle";
@@ -20,6 +20,7 @@ interface ControlPanelProps {
     onSend: (data: Uint8Array | number[]) => void;
     onOpenScripting: () => void;
     onOpenPortSharing: () => void;
+    onOpenHighlightManager: () => void;
     sendConfig: SendConfig;
     onSendConfigChange: (config: Partial<SendConfig>) => void;
     ui: UiConfig;
@@ -40,6 +41,7 @@ export function ControlPanel({
     onSend,
     onOpenScripting,
     onOpenPortSharing,
+    onOpenHighlightManager,
     sendConfig,
     onSendConfigChange,
     ui,
@@ -66,6 +68,11 @@ export function ControlPanel({
     const [showBaud, setShowBaud] = useState(false);
     const baudRef = useRef<HTMLButtonElement>(null);
     const [baudPos, setBaudPos] = useState({ left: 0, bottom: 0 });
+
+    // Tools Popover positioning
+    const [showTools, setShowTools] = useState(false);
+    const toolsRef = useRef<HTMLButtonElement>(null);
+    const [toolsPos, setToolsPos] = useState({ left: 0, bottom: 0 });
 
     const configRef = useRef(config);
     useEffect(() => {
@@ -315,12 +322,28 @@ export function ControlPanel({
                                     onClick={() => setShowBaud(false)}
                                 />
                                 <div
-                                    className="fixed z-50 w-24 max-h-[300px] overflow-y-auto p-1 bg-popover border border-border rounded shadow-md flex flex-col gap-0.5"
+                                    className="fixed z-50 w-28 max-h-[300px] overflow-y-auto p-1 bg-popover border border-border rounded shadow-md flex flex-col gap-0.5"
                                     style={{
                                         left: baudPos.left,
                                         bottom: baudPos.bottom
                                     }}
                                 >
+                                    <input
+                                        type="number"
+                                        className="w-full px-2 py-1 rounded-sm text-xs bg-transparent border border-input focus:outline-none focus:border-primary placeholder:text-muted-foreground/50 mb-1"
+                                        placeholder="Custom..."
+                                        onKeyDown={(e) => {
+                                            if (e.key === 'Enter') {
+                                                const val = parseInt(e.currentTarget.value);
+                                                if (!isNaN(val) && val > 0) {
+                                                    handleChange("baud_rate", val);
+                                                    setShowBaud(false);
+                                                }
+                                            }
+                                        }}
+                                        onClick={(e) => e.stopPropagation()}
+                                        autoFocus
+                                    />
                                     {[9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600].map((rate) => (
                                         <button
                                             key={rate}
@@ -434,90 +457,128 @@ export function ControlPanel({
                             </>
                         )}
                     </div>
+                </div>
 
-                    {/* Port Sharing Toggle */}
-                    <div className="ml-auto flex-shrink-0">
-                        {/* Force ml-auto here to push sharing and scripts to the right OF THIS CONTAINER, 
-                             so they are the first to be clipped when container shrinks? 
-                             Wait, if container shrinks, the right side is clipped usually if direction is ltr? 
-                             Actually if it is a flex-row, and we shrink, items wrap if flex-wrap or shrink if flex-shrink.
-                             We have min-w-0 on container. Content will overflow. 
-                             Usually right side clips. So the "Rightmost" items in the container (Share, Script) will disappear first? 
-                             Or simply they will be cut off.
-                         */}
-                        <PortSharingToggle
-                            onClick={onOpenPortSharing}
-                        />
-                    </div>
+                {/* Tools Button (Highlight, Port Sharing, Hook) */}
+                <div className="flex items-center px-2 mx-1 flex-shrink-0">
+                    <button
+                        ref={toolsRef}
+                        onClick={() => {
+                            if (!showTools && toolsRef.current) {
+                                const rect = toolsRef.current.getBoundingClientRect();
+                                setToolsPos({
+                                    left: rect.left - 100, // Shift left to align better as it is on right
+                                    bottom: window.innerHeight - rect.top + 5
+                                });
+                            }
+                            setShowTools(!showTools);
+                        }}
+                        className={cn(
+                            "h-7 px-2 rounded border border-input bg-background hover:bg-accent flex items-center gap-2 text-xs font-medium transition-colors",
+                            isScriptActive && "border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100"
+                        )}
+                        title={t('components:ControlPanel.advanced') ?? "Advanced Tools"}
+                    >
+                        <MoreHorizontal className="w-4 h-4" />
+                        {isScriptActive && <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse" />}
+                    </button>
 
-
-                    {/* Scripting Button with Active Indicators */}
-                    <div className="flex-shrink-0">
-                        {!isScriptActive ? (
-                            <button
-                                onClick={onOpenScripting}
-                                className="h-7 px-3 rounded flex items-center gap-1.5 text-xs font-medium transition-colors border shadow-sm bg-white hover:bg-gray-50 text-gray-700 border-gray-300"
-                                title={t('components:ControlPanel.hookConfig') as string}
+                    {showTools && (
+                        <>
+                            <div
+                                className="fixed inset-0 z-40"
+                                onClick={() => setShowTools(false)}
+                            />
+                            <div
+                                className="fixed z-50 min-w-[180px] p-2 bg-popover border border-border rounded shadow-md flex flex-col gap-2"
+                                style={{
+                                    left: Math.max(10, toolsPos.left), // Prevent off-screen
+                                    bottom: toolsPos.bottom
+                                }}
                             >
-                                <span>Hook</span>
-                            </button>
-                        ) : (
-                            <div className="flex items-center h-7 rounded border border-blue-200 bg-blue-50/50 shadow-sm overflow-hidden">
-                                {/* Label Part */}
+                                {/* Highlight */}
                                 <button
-                                    onClick={onOpenScripting}
-                                    className="h-full px-2 text-xs font-semibold text-blue-700 hover:bg-blue-100/50 transition-colors flex items-center"
-                                    title={t('components:ControlPanel.hookConfig') as string}
+                                    onClick={() => {
+                                        onOpenHighlightManager();
+                                        setShowTools(false);
+                                    }}
+                                    className="h-8 px-2 rounded flex items-center gap-2 text-xs font-medium transition-colors hover:bg-accent hover:text-accent-foreground text-left w-full"
                                 >
-                                    Hook
+                                    <Highlighter className="w-3.5 h-3.5 text-amber-600" />
+                                    <span>{t('components:ControlPanel.highlight')}</span>
                                 </button>
 
-                                {/* Divider */}
-                                <div className="h-4 w-[1px] bg-blue-200/50" />
-
-                                {/* Indicators Part */}
-                                <div className="flex flex-col justify-center h-full px-1 gap-[1px]" onClick={onOpenScripting}>
-                                    {hasTxScript && (
-                                        <span className={cn(
-                                            "text-[9px] font-bold px-1 rounded leading-none py-[0.5px]",
-                                            scriptState.tx.type === 'js'
-                                                ? "text-blue-700 bg-blue-100"
-                                                : "text-purple-700 bg-purple-100"
-                                        )} title={`TX Hook: ${scriptState.tx.type === 'js' ? 'JavaScript' : 'External Command'}`}>
-                                            TX
-                                        </span>
-                                    )}
-                                    {hasRxScript && (
-                                        <span className={cn(
-                                            "text-[9px] font-bold px-1 rounded leading-none py-[0.5px]",
-                                            scriptState.rx.type === 'js'
-                                                ? "text-blue-700 bg-blue-100"
-                                                : "text-purple-700 bg-purple-100"
-                                        )} title={`RX Hook: ${scriptState.rx.type === 'js' ? 'JavaScript' : 'External Command'}`}>
-                                            RX
-                                        </span>
-                                    )}
+                                {/* Port Sharing */}
+                                <div onClick={() => setShowTools(false)} className="w-full">
+                                    <PortSharingToggle onClick={onOpenPortSharing} variant="transparent" className="w-full" />
                                 </div>
 
-                                {/* Divider */}
-                                <div className="h-4 w-[1px] bg-blue-200/50" />
+                                {/* Scripting (Hook) */}
 
-                                {/* Stop Button */}
-                                <button
-                                    onClick={() => ScriptService.stopAll()}
-                                    className="h-full px-1.5 hover:bg-red-100 text-blue-400 hover:text-red-500 transition-colors flex items-center justify-center"
-                                    title={t('components:ControlPanel.stopAllScripts') as string}
-                                >
-                                    <X className="w-3.5 h-3.5" />
-                                </button>
+                                {/* Scripting (Hook) */}
+                                {!isScriptActive ? (
+                                    <button
+                                        onClick={() => {
+                                            onOpenScripting();
+                                            setShowTools(false);
+                                        }}
+                                        className="h-8 px-2 rounded flex items-center gap-2 text-xs font-medium transition-colors hover:bg-accent hover:text-accent-foreground text-left w-full"
+                                    >
+                                        <Workflow className="w-3.5 h-3.5 text-blue-600" />
+                                        <span>Hook</span>
+                                    </button>
+                                ) : (
+                                    <div className="flex flex-col gap-1 bg-blue-50/50 rounded border border-blue-100 p-1">
+                                        <div className="flex items-center justify-between">
+                                            <button
+                                                onClick={() => {
+                                                    onOpenScripting();
+                                                    setShowTools(false);
+                                                }}
+                                                className="flex items-center gap-2 text-xs font-semibold text-blue-700 hover:underline"
+                                            >
+                                                <Workflow className="w-3.5 h-3.5" />
+                                                Hook Active
+                                            </button>
+                                            <button
+                                                onClick={() => ScriptService.stopAll()}
+                                                className="p-1 hover:bg-red-100 text-red-400 hover:text-red-500 rounded transition-colors"
+                                                title={t('components:ControlPanel.stopAllScripts') as string}
+                                            >
+                                                <X className="w-3.5 h-3.5" />
+                                            </button>
+                                        </div>
+
+                                        <div className="flex gap-1 mt-1">
+                                            {hasTxScript && (
+                                                <span className={cn(
+                                                    "text-[9px] font-bold px-1.5 py-0.5 rounded border",
+                                                    scriptState.tx.type === 'js'
+                                                        ? "text-blue-700 bg-blue-100 border-blue-200"
+                                                        : "text-purple-700 bg-purple-100 border-purple-200"
+                                                )}>TX: {scriptState.tx.type === 'js' ? 'JS' : 'CMD'}</span>
+                                            )}
+                                            {hasRxScript && (
+                                                <span className={cn(
+                                                    "text-[9px] font-bold px-1.5 py-0.5 rounded border",
+                                                    scriptState.rx.type === 'js'
+                                                        ? "text-blue-700 bg-blue-100 border-blue-200"
+                                                        : "text-purple-700 bg-purple-100 border-purple-200"
+                                                )}>RX: {scriptState.rx.type === 'js' ? 'JS' : 'CMD'}</span>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
                             </div>
-                        )}
-                    </div>
+                        </>
+                    )}
                 </div>
+
+
 
                 {/* Connect Button - Fixed outside the scrollable container */}
                 <button
-                    onClick={connected ? onDisconnect : onConnect}
+                    onClick={connected ? () => onDisconnect() : () => onConnect()}
                     className={cn(
                         "h-7 px-3 rounded flex items-center gap-2 font-medium transition-colors text-white shadow-sm flex-shrink-0 ml-auto tracking-widest",
                         connected ? "bg-red-500 hover:bg-red-600" : "bg-green-600 hover:bg-green-700"

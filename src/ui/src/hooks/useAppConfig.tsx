@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, createContext, useContext, ReactNode } from 'react';
 import { writeTextFile, exists } from '@tauri-apps/plugin-fs';
 import { readTextFileWithEncoding } from '../utils/fileUtils';
 import { BaseDirectory } from '@tauri-apps/plugin-fs';
@@ -88,6 +88,21 @@ export interface LayoutConfig {
     };
 }
 
+export interface HighlightRule {
+    id: string; // unique ID
+    keyword: string;
+    color: string; // Hex color
+    active: boolean;
+    isRegex: boolean;
+    caseSensitive: boolean;
+    scope: 'global' | string; // 'global' or port_name
+    isBackground?: boolean; // true for background, false for foreground. Default true (legacy).
+}
+
+export interface HighlightConfig {
+    rules: HighlightRule[];
+}
+
 export interface AppConfig {
     serial: SerialConfig;
     terminal: TerminalConfig;
@@ -96,6 +111,7 @@ export interface AppConfig {
     files: FilesConfig;
     scripts: ScriptConfig;
     layout: LayoutConfig;
+    highlights: HighlightConfig;
 }
 
 const DEFAULT_CONFIG: AppConfig = {
@@ -164,6 +180,9 @@ const DEFAULT_CONFIG: AppConfig = {
                 { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false, scrollPosition: undefined }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 }
             ]
         }
+    },
+    highlights: {
+        rules: []
     }
 };
 
@@ -174,7 +193,7 @@ const DEFAULT_PANES: SplitPaneConfig[] = DEFAULT_CONFIG.layout.splitPanes || [
     { portId: null, config: { hexMode: false, autoScroll: true, wordWrap: false, showControlChars: false, showMetadata: true, includeTypeInSearch: false, scrollPosition: undefined }, commandMiniVisible: false, commandMiniCollapsed: false, commandMiniHeight: 120 }
 ];
 
-export function useAppConfig() {
+function useAppConfigState() {
     const [config, setConfig] = useState<AppConfig>(DEFAULT_CONFIG);
     const [loaded, setLoaded] = useState(false);
 
@@ -360,6 +379,10 @@ export function useAppConfig() {
                                         : (prev.layout.splitPanes || DEFAULT_PANES),
                                     split1x2,
                                     split2x2
+                                },
+                                highlights: {
+                                    ...prev.highlights,
+                                    ...(parsed.highlights || { rules: [] })
                                 }
                             };
                             return merged;
@@ -463,6 +486,13 @@ export function useAppConfig() {
         }));
     }, []);
 
+    const updateHighlightConfig = useCallback((updates: Partial<HighlightConfig>) => {
+        setConfig(prev => ({
+            ...prev,
+            highlights: { ...prev.highlights, ...updates }
+        }));
+    }, []);
+
     const updateLayoutConfig = useCallback((updates: Partial<LayoutConfig>) => {
         setConfig(prev => {
             const newLayout = { ...prev.layout, ...updates };
@@ -518,9 +548,31 @@ export function useAppConfig() {
         updateFilesConfig,
         updateScriptConfig,
         updateLayoutConfig,
+        updateHighlightConfig,
         getPanesForMode,
         loaded,
         saveStatus,
         saveError
     };
+}
+
+// Global Context
+type AppConfigContextType = ReturnType<typeof useAppConfigState>;
+const AppConfigContext = createContext<AppConfigContextType | null>(null);
+
+export function AppConfigProvider({ children }: { children: ReactNode }) {
+    const configState = useAppConfigState();
+    return (
+        <AppConfigContext.Provider value={configState} >
+            {children}
+        </AppConfigContext.Provider>
+    );
+}
+
+export function useAppConfig() {
+    const context = useContext(AppConfigContext);
+    if (!context) {
+        throw new Error('useAppConfig must be used within an AppConfigProvider. Make sure to wrap your App in <AppConfigProvider> in main.tsx');
+    }
+    return context;
 }

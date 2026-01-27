@@ -13,6 +13,9 @@ export interface LogData {
 export interface HighlightRange {
     start: number;
     end: number;
+    color?: string; // Hex color for background
+    textColor?: string; // Optional text color
+    type?: 'search' | 'keyword';
 }
 
 interface LogEntryProps {
@@ -98,13 +101,35 @@ const renderHighlightedText = (text: string, highlights?: HighlightRange[], isCu
         }
         // 添加高亮文本
         const highlightedText = text.slice(hl.start, hl.end);
+
+        // Determine styles
+        const style: React.CSSProperties = {};
+        let className = "px-0.5 rounded-sm text-inherit bg-transparent font-bold";
+
+        if (hl.color) {
+            style.backgroundColor = hl.color;
+        }
+        if (hl.textColor) {
+            style.color = hl.textColor;
+        }
+
+        // Apply default search highlight only if explicitly a search match
+        if (hl.type === 'search' && !hl.color) {
+            className = cn(className, "bg-yellow-200/50");
+        }
+
+        if (isCurrentMatch && idx === 0) { // Only first one if multiple ranges? 
+            // Actually currently logic assumes search match is passed as 'highlights'
+            // If we merge keyword highlights, isCurrentMatch might apply to search match.
+            // We'll handle precedence in merging.
+            className = cn(className, "ring-1 ring-orange-400 bg-orange-200/60");
+        }
+
         result.push(
             <mark
                 key={idx}
-                className={cn(
-                    "bg-yellow-200/50 px-0.5 rounded-sm text-inherit",
-                    isCurrentMatch && idx === 0 && "ring-1 ring-orange-400 bg-orange-200/60"
-                )}
+                className={className}
+                style={style}
             >
                 {highlightedText}
             </mark>

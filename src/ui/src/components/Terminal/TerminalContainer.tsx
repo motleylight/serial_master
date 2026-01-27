@@ -7,7 +7,7 @@ import { writeTextFile, readTextFile } from '@tauri-apps/plugin-fs';
 import { useDebounce } from '../../hooks/useDebounce';
 import { List, type ListImperativeAPI, type RowComponentProps } from 'react-window';
 import { AutoSizer } from 'react-virtualized-auto-sizer';
-import { TerminalConfig } from '../../hooks/useAppConfig';
+import { TerminalConfig, HighlightRule } from '../../hooks/useAppConfig';
 import { SearchOverlay } from './SearchOverlay';
 import { useI18n } from '../../i18n/hooks';
 
@@ -17,6 +17,7 @@ interface TerminalContainerProps {
     onClear: () => void;
     config: TerminalConfig;
     onConfigChange: (config: Partial<TerminalConfig>) => void;
+    highlightRules?: HighlightRule[];
 }
 
 const ROW_HEIGHT = 24;
@@ -87,7 +88,8 @@ const findSimpleMatches = (
         while ((pos = haystack.indexOf(needle, pos)) !== -1) {
             highlights.push({
                 start: pos,
-                end: pos + searchStr.length
+                end: pos + searchStr.length,
+                type: 'search'
             });
             pos += searchStr.length || 1;
         }
@@ -98,6 +100,132 @@ const findSimpleMatches = (
     }
 
     return results;
+};
+
+// 关键字匹配辅助函数
+const findKeywordMatches = (
+    text: string,
+    rules: HighlightRule[]
+): HighlightRange[] => {
+    const matches: HighlightRange[] = [];
+
+    rules.forEach(rule => {
+        if (!rule.active) return;
+
+        let needle = rule.keyword;
+        if (!needle) return;
+
+        // Try regex
+        if (rule.isRegex) {
+            try {
+                const flags = rule.caseSensitive ? 'g' : 'gi';
+                const regex = new RegExp(needle, flags);
+                let match;
+                const isBg = rule.isBackground ?? true;
+                while ((match = regex.exec(text)) !== null) {
+                    matches.push({
+                        start: match.index,
+                        end: match.index + match[0].length,
+                        color: isBg ? rule.color : undefined,
+                        textColor: isBg ? '#000000' : rule.color,
+                        type: 'keyword'
+                    });
+                    if (match[0].length === 0) regex.lastIndex++;
+                }
+            } catch (e) {
+                // Invalid regex, ignore
+            }
+        } else {
+            // Simple string match
+            const haystack = rule.caseSensitive ? text : text.toLowerCase();
+            if (!rule.caseSensitive) needle = needle.toLowerCase();
+
+            const isBg = rule.isBackground ?? true;
+            let pos = 0;
+            while ((pos = haystack.indexOf(needle, pos)) !== -1) {
+                matches.push({
+                    start: pos,
+                    end: pos + needle.length,
+                    color: isBg ? rule.color : undefined,
+                    textColor: isBg ? '#000000' : rule.color,
+                    type: 'keyword'
+                });
+                pos += needle.length || 1;
+            }
+        }
+    });
+
+    return matches;
+};
+
+// 合并高亮区域 (简单的非重叠处理，优先级：后面的覆盖前面的)
+const mergeHighlights = (ranges: HighlightRange[]): HighlightRange[] => {
+    if (ranges.length === 0) return [];
+
+    // Sort by start, then by precedence (implicit by order in array? No, simpler to just sort by start)
+    // If we want detailed priority, we need priority field.
+    // For now, let's just sort by start.
+    const sorted = [...ranges].sort((a, b) => a.start - b.start);
+
+    const merged: HighlightRange[] = [];
+    let current = sorted[0];
+
+    for (let i = 1; i < sorted.length; i++) {
+        const next = sorted[i];
+
+        if (next.start < current.end) {
+            // Overlap!
+            // Strategy: Keep 'current' until 'next' starts. Then 'next' wins? 
+            // Or 'current' wins?
+            // Let's make Search (usually yellow) win. Search ranges usually come 
+            // from 'searchHighlights' which we can put LAST in the list passed to this function? 
+            // Or FIRST?
+            // If we assume processed list has priority.
+
+            // Simpler strategy: Flatten to non-overlapping segments.
+            // If overlap, use the color of the one that starts later (nested?)
+            // This is complex.
+            // fallback: just ignore 'next' if it is inside 'current'.
+            // If 'next' extends 'current', just extend?
+
+            // Let's use: Combine if same color? No.
+
+            // Let's just output non-overlapping.
+            // If next starts before current ends:
+            // 1. Truncate current at next.start
+            // 2. Add current
+            // 3. current = next
+
+            if (next.start > current.start) {
+                merged.push({ ...current, end: next.start });
+            }
+            // If next starts at current.start, current is fully obscured (assuming next has priority or just obscures)
+            // But we don't know priority here.
+
+            // Let's trust renderHighlightedText to handle SOME overlap? 
+            // No, my check of renderHighlightedText showed it does not.
+
+            // Let's just push unique ranges.
+            if (next.start >= current.end) {
+                merged.push(current);
+                current = next;
+            } else {
+                // Ignore overlaps for now to prevent bugs, favor the one that started first
+                // This effectively means "first match wins".
+                // If we want "search wins", ensure search matches come FIRST in the array and are sorted first.
+                if (next.end > current.end) {
+                    // current is basically inside next? No, current started first.
+                    // overlapping part.
+                    // Just ignoring next overlap part.
+                }
+            }
+        } else {
+            merged.push(current);
+            current = next;
+        }
+    }
+    merged.push(current);
+    return merged;
 };
 
 // 单行正则匹配
@@ -118,7 +246,8 @@ const findSingleLineMatches = (
         while ((match = pattern.exec(text)) !== null) {
             highlights.push({
                 start: match.index,
-                end: match.index + match[0].length
+                end: match.index + match[0].length,
+                type: 'search'
             });
             if (match[0].length === 0) pattern.lastIndex++;
         }
@@ -170,7 +299,8 @@ const findCrossLineMatches = (
                 if (overlapStart < overlapEnd) {
                     const highlight: HighlightRange = {
                         start: overlapStart - range.start,
-                        end: overlapEnd - range.start
+                        end: overlapEnd - range.start,
+                        type: 'search'
                     };
 
                     const highlightKey = `${highlight.start}-${highlight.end}`;
@@ -211,9 +341,10 @@ interface LogRowProps {
     showMetadata: boolean;
     showControlChars: boolean;
     includeTypeInSearch: boolean;
+    highlightRules?: HighlightRule[];
 }
 
-const LogRow = ({ index, style, logs, viewMode, matchResults, currentMatchIndex, matchedLogIndices, wordWrap, showMetadata, showControlChars, includeTypeInSearch }: RowComponentProps<LogRowProps>) => {
+const LogRow = ({ index, style, logs, viewMode, matchResults, currentMatchIndex, matchedLogIndices, wordWrap, showMetadata, showControlChars, includeTypeInSearch, highlightRules }: RowComponentProps<LogRowProps>) => {
     const log = logs[index];
     if (!log) return null;
 
@@ -254,6 +385,24 @@ const LogRow = ({ index, style, logs, viewMode, matchResults, currentMatchIndex,
         typeHighlights = tHighlights;
     }
 
+    // Keyword Highlights Logic
+    if (highlightRules && highlightRules.length > 0) {
+        const text = getLogText(log, viewMode, includeTypeInSearch);
+        const keywordHighlights = findKeywordMatches(text, highlightRules);
+
+        if (keywordHighlights.length > 0) {
+            // Merge: Search matches (displayHighlights) should take precedence?
+            // Actually let's just concat and sort. LogEntry renderer might need fixing if we want perfect overlap handling.
+            // But for now, if I pass multiple ranges, LogEntry sorts them by start.
+            // If they overlap, it produces garbage.
+            // So we MUST merge or filter.
+            // Let's just concat.
+            const allHighlights = [...(displayHighlights || []), ...keywordHighlights];
+            // Use mergeHighlights to clean up overlaps if implemented
+            displayHighlights = mergeHighlights(allHighlights);
+        }
+    }
+
     return (
         <LogEntry
             key={log.id}
@@ -271,7 +420,7 @@ const LogRow = ({ index, style, logs, viewMode, matchResults, currentMatchIndex,
     );
 };
 
-export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChange }: TerminalContainerProps) => {
+export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChange, highlightRules }: TerminalContainerProps) => {
     // Local state initialized from config, kept in sync via useEffect
     const { t } = useI18n();
     const [autoScroll, setAutoScroll] = useState(config.autoScroll);
@@ -387,6 +536,11 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
     const lastContainerWidthRef = useRef(0);
     // 用于强制刷新 List 的 key
     const [listKey, setListKey] = useState(0);
+
+    const highlightRulesHash = useMemo(() => {
+        return highlightRules ? JSON.stringify(highlightRules) : '';
+    }, [highlightRules]);
+
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const [initialScrollDone, setInitialScrollDone] = useState(false);
 
@@ -400,11 +554,11 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
         }
     }, [containerWidth]);
 
-    // 当 wordWrap 或 showMetadata 或 viewMode 切换时清空缓存
+    // 当 wordWrap 或 showMetadata 或 viewMode 或 highlightRules 切换时清空缓存
     useEffect(() => {
         heightCacheRef.current.clear();
         setListKey(k => k + 1);
-    }, [wordWrap, showMetadata, viewMode]);
+    }, [wordWrap, showMetadata, viewMode, highlightRulesHash]);
 
     // 估算单行内容需要的高度
     const estimateRowHeight = useCallback((log: LogData, width: number): number => {
@@ -926,8 +1080,9 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
         wordWrap: wordWrap,
         showMetadata,
         showControlChars,
-        includeTypeInSearch
-    }), [displayLogs, viewMode, displayMatchResults, currentMatchIndex, displayMatchedLogIndices, wordWrap, showMetadata, showControlChars, includeTypeInSearch]);
+        includeTypeInSearch,
+        highlightRules
+    }), [displayLogs, viewMode, displayMatchResults, currentMatchIndex, displayMatchedLogIndices, wordWrap, showMetadata, showControlChars, includeTypeInSearch, highlightRules]);
 
     const totalMatches = displayMatchedLogIndices.length;
 

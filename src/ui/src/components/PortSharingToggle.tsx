@@ -2,13 +2,16 @@ import { useState, useEffect, useCallback } from "react";
 import { PortSharingService, SharingStatus } from "../services/ipc";
 import { Share2, AlertTriangle, X } from "lucide-react";
 import { useI18n } from "../i18n/hooks";
+import { cn } from "../lib/utils";
 
 interface PortSharingToggleProps {
     /** 点击回调 (打开管理弹窗) */
     onClick: () => void;
+    className?: string;
+    variant?: 'default' | 'transparent';
 }
 
-export function PortSharingToggle({ onClick }: PortSharingToggleProps) {
+export function PortSharingToggle({ onClick, className, variant = 'default' }: PortSharingToggleProps) {
     const { t } = useI18n();
     const [status, setStatus] = useState<SharingStatus>({
         enabled: false,
@@ -53,7 +56,10 @@ export function PortSharingToggle({ onClick }: PortSharingToggleProps) {
         return (
             <button
                 onClick={onClick}
-                className="flex items-center gap-1.5 px-2 py-1 h-7 text-xs text-amber-600 bg-amber-50 dark:bg-amber-950/20 rounded border border-amber-200 dark:border-amber-800 hover:bg-amber-100"
+                className={cn(
+                    "flex items-center gap-1.5 px-2 py-1 h-7 text-xs text-amber-600 bg-amber-50 dark:bg-amber-950/20 rounded border border-amber-200 dark:border-amber-800 hover:bg-amber-100",
+                    className
+                )}
                 title={t('components:PortSharingToggle.componentsMissingTitle')}
             >
                 <AlertTriangle className="w-3 h-3 shrink-0" />
@@ -65,11 +71,15 @@ export function PortSharingToggle({ onClick }: PortSharingToggleProps) {
     if (com0comInstalled === null) return null;
 
     return (
-        <div className="flex items-center gap-2">
+        <div className={cn("flex items-center gap-2", className)}>
             {!status.enabled ? (
                 <button
                     onClick={onClick}
-                    className="h-7 px-3 rounded flex items-center gap-1.5 text-xs font-medium transition-colors border shadow-sm bg-white hover:bg-gray-50 text-gray-700 border-gray-300"
+                    className={cn(
+                        "h-7 px-3 rounded flex items-center gap-1.5 text-xs font-medium transition-colors",
+                        variant === 'default' && "border shadow-sm bg-white hover:bg-gray-50 text-gray-700 border-gray-300",
+                        variant === 'transparent' && "bg-transparent text-foreground hover:bg-accent hover:text-accent-foreground w-full justify-start px-2 h-8"
+                    )}
                     title={t('components:PortSharingToggle.sharePortTitle')}
                 >
                     <Share2 className="w-3.5 h-3.5" />

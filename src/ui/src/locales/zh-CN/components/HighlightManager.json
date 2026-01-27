@@ -1,0 +1,17 @@
+{
+    "title": "高亮管理",
+    "description": "管理串口日志的关键字高亮规则。",
+    "addRule": "添加规则",
+    "rules": "条规则",
+    "noRules": "暂无高亮规则。点击“添加规则”创建一个。",
+    "keywordPlaceholder": "关键字...",
+    "regex": "正则表达式",
+    "caseSensitive": "区分大小写",
+    "scopeGlobal": "全局 (所有端口)",
+    "delete": "删除规则",
+    "offline": "离线",
+    "applyTo": "应用到",
+    "foreground": "文字颜色",
+    "background": "背景颜色",
+    "colors": "预置配色"
+}

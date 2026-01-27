@@ -14,6 +14,7 @@ import { ScriptService } from './services/ScriptService';
 import { useAppConfig } from './hooks/useAppConfig';
 import { PortSharingDialog } from './components/PortSharingDialog';
 import { useSerialStore } from './store/serialStore';
+import { HighlightManager } from './components/HighlightManager';
 import { PortSidebar } from './components/PortSidebar';
 import { DashboardView } from './components/DashboardView';
 import { SplitView } from './components/SplitView';
@@ -181,6 +182,7 @@ function App() {
   }, [loaded, initPort, serialConfig, ports]);
 
   const [showScriptEditor, setShowScriptEditor] = useState(false);
+  const [showHighlightManager, setShowHighlightManager] = useState(false);
   const [showPortSharing, setShowPortSharing] = useState(false);
   const [commandMiniCollapsed, setCommandMiniCollapsed] = useState(false);
 
@@ -634,6 +636,7 @@ function App() {
                   path
                 }
               })}
+              highlightRules={config.highlights?.rules}
             />
           ) : (
             // Focus Mode (Standard View)
@@ -657,6 +660,7 @@ function App() {
                             onClear={handleClear}
                             config={config.terminal}
                             onConfigChange={updateTerminalConfig}
+                            highlightRules={config.highlights?.rules.filter(r => r.scope === 'global' || (activePortId && r.scope === activePortId))}
                           />
                         ) : (
                           <div className="flex items-center justify-center h-full text-muted-foreground bg-muted/10 flex-col gap-2">
@@ -773,6 +777,7 @@ function App() {
                         sendConfig={config.send}
                         onSendConfigChange={updateSendConfig}
                         onOpenPortSharing={() => setShowPortSharing(true)}
+                        onOpenHighlightManager={() => setShowHighlightManager(true)}
                         ui={uiConfig}
                         onUiUpdate={updateUiConfig}
                         terminalConfig={config.terminal}
@@ -792,6 +797,10 @@ function App() {
                     onClose={() => setShowPortSharing(false)}
                     currentPhysicalPort={activePort?.config.port_name || serialConfig.port_name}
                     currentBaudRate={activePort?.config.baud_rate || serialConfig.baud_rate}
+                  />
+                  <HighlightManager
+                    isOpen={showHighlightManager}
+                    onClose={() => setShowHighlightManager(false)}
                   />
                 </div>
 

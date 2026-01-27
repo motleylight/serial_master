@@ -116,5 +116,6 @@
   "stopBit2": "2",
   "bitUnit": "",
   "hookConfig": "TX/RX Hook配置",
+  "highlight": "高亮",
   "stopAllScripts": "停止所有脚本"
 }

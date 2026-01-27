@@ -116,5 +116,6 @@
   "stopBit2": "2 stop",
   "bitUnit": "bit",
   "hookConfig": "Hook Configuration",
+  "highlight": "Highlight",
   "stopAllScripts": "Stop All Scripts"
 }
