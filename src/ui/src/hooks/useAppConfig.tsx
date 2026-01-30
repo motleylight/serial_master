@@ -50,6 +50,7 @@ export interface UiConfig {
     inputDraft: string;
     inputHistory: string[];
     commandMiniVisible: boolean;
+    commandMiniCollapsed: boolean; // Add this line
     commandMiniHeight: number;
     commandAppendMode: 'None' | 'CR' | 'LF' | 'CRLF';
 }
@@ -145,6 +146,7 @@ const DEFAULT_CONFIG: AppConfig = {
         inputHistory: [],
 
         commandMiniVisible: false,
+        commandMiniCollapsed: false, // Add this line
         commandMiniHeight: 120,
         commandAppendMode: 'CRLF'
     },

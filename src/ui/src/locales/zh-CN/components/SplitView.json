@@ -4,8 +4,8 @@
     "openingPort": "正在打开 {{portId}}..."
   },
   "tooltips": {
-    "showShortcuts": "显示快捷方式",
-    "hideShortcuts": "隐藏快捷方式",
+    "showShortcuts": "显示快捷指令横幅",
+    "hideShortcuts": "隐藏快捷指令横幅",
     "refreshPorts": "刷新端口"
   },
   "selectOptions": {

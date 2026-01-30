@@ -184,7 +184,10 @@ function App() {
   const [showScriptEditor, setShowScriptEditor] = useState(false);
   const [showHighlightManager, setShowHighlightManager] = useState(false);
   const [showPortSharing, setShowPortSharing] = useState(false);
-  const [commandMiniCollapsed, setCommandMiniCollapsed] = useState(false);
+
+  // Use persistent UI config for collapse state
+  const commandMiniCollapsed = uiConfig.commandMiniCollapsed;
+  const setCommandMiniCollapsed = (collapsed: boolean) => updateUiConfig({ commandMiniCollapsed: collapsed });
 
   // Buffer for batch updates - Map<portId, LogData[]>
   const logBufferRef = useRef<Map<string, LogData[]>>(new Map());
