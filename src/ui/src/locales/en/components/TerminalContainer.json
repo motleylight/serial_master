@@ -14,6 +14,8 @@
     "searchIncludesType": "Enable type search",
     "searchContentOnly": "Disable type search",
     "contextLines": "Context lines",
+    "invertFilterOn": "Enable invert filter (exclude matched lines)",
+    "invertFilterOff": "Disable invert filter",
     "numberOfContextLines": "Number of context lines around matches",
     "hideControlCharacters": "Hide Control Characters",
     "showControlCharacters": "Show Control Characters (CR/LF)",

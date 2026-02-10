@@ -503,6 +503,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
     const [isRegex, setIsRegex] = useState(true);
     const [caseSensitive, setCaseSensitive] = useState(false);
     const [enableCrossLine, setEnableCrossLine] = useState(false);
+    const [invertFilter, setInvertFilter] = useState(false);
 
     // ... useDebounce hooks
     const debouncedSearchText = useDebounce(searchText, 300);
@@ -541,7 +542,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
         return highlightRules ? JSON.stringify(highlightRules) : '';
     }, [highlightRules]);
 
-     
+
     const [initialScrollDone, setInitialScrollDone] = useState(false);
 
     // 当容器宽度变化时清空缓存
@@ -682,6 +683,23 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
         }
 
         const matchIndices = new Set(matchResults.keys());
+
+        // 取反模式：排除匹配行
+        if (invertFilter) {
+            const result: LogData[] = [];
+            const indexMap = new Map<number, number>();
+
+            visibleLogs.forEach((log, idx) => {
+                if (!matchIndices.has(idx)) {
+                    indexMap.set(idx, result.length);
+                    result.push(log);
+                }
+            });
+
+            return { filterResult: result, filterIndexMap: indexMap };
+        }
+
+        // 正常模式：仅显示匹配行
         if (matchIndices.size === 0) {
             return { filterResult: [] as LogData[], filterIndexMap: new Map<number, number>() };
         }
@@ -721,7 +739,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
         });
 
         return { filterResult: result, filterIndexMap: indexMap };
-    }, [visibleLogs, debouncedFilterText, debouncedContextLines, matchResults, isRegex, isRegexValid, caseSensitive]);
+    }, [visibleLogs, debouncedFilterText, debouncedContextLines, matchResults, isRegex, isRegexValid, caseSensitive, invertFilter]);
 
     // activeSearchMode: 'filter' = toolbar filter (default), 'search' = overlay search
     const displayLogs = activeSearchMode === 'filter' ? filterResult : visibleLogs;
@@ -1132,7 +1150,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
                             placeholder={includeTypeInSearch ? t('components:TerminalContainer.placeholders.filterRxTx') as string : (isRegex ? t('components:TerminalContainer.placeholders.filterRegex') as string : t('components:TerminalContainer.placeholders.filter') as string)}
                             title={t('components:TerminalContainer.tooltips.ctrlFForSearchMode') as string}
                             className={cn(
-                                "w-full h-7 pl-7 pr-[115px] text-xs rounded border bg-background focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-50 disabled:cursor-not-allowed",
+                                "w-full h-7 pl-7 pr-[140px] text-xs rounded border bg-background focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-50 disabled:cursor-not-allowed",
                                 !isRegexValid ? "border-red-500 focus:ring-red-500" : "border-input"
                             )}
                             value={filterText}
@@ -1141,6 +1159,17 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
 
                         {/* Option Buttons (Inside Input) */}
                         <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+                            <button
+                                onClick={() => setInvertFilter(!invertFilter)}
+                                className={cn(
+                                    "w-6 h-6 flex items-center justify-center rounded text-xs font-mono font-bold transition-colors",
+                                    "disabled:opacity-50 disabled:cursor-not-allowed",
+                                    invertFilter ? "bg-red-500/20 text-red-500" : "text-muted-foreground hover:bg-black/5"
+                                )}
+                                title={invertFilter ? t('components:TerminalContainer.tooltips.invertFilterOff') as string : t('components:TerminalContainer.tooltips.invertFilterOn') as string}
+                            >
+                                !
+                            </button>
                             <button
                                 onClick={() => setIsRegex(!isRegex)}
                                 className={cn(

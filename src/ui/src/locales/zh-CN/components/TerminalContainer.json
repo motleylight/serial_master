@@ -14,6 +14,8 @@
     "searchIncludesType": "启用类型搜索(RX/TX/SYS/ERR)",
     "searchContentOnly": "禁用类型搜索(RX/TX/SYS/ERR)",
     "contextLines": "上下文行数",
+    "invertFilterOn": "启用取反过滤（排除匹配行）",
+    "invertFilterOff": "禁用取反过滤",
     "numberOfContextLines": "匹配周围的上下文行数",
     "hideControlCharacters": "隐藏控制字符",
     "showControlCharacters": "显示控制字符 (CR/LF)",
