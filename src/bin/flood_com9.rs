@@ -1,7 +1,6 @@
 ﻿use std::time::Duration;
 use std::thread;
 use std::io::Write;
-use serialport;
 
 fn main() {
     let port_name = "COM9";

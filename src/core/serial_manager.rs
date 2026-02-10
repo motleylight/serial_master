@@ -14,6 +14,36 @@ pub enum SerialEvent {
     Error { port_name: String, error: String },
 }
 
+/// 串口打开参数
+#[derive(Debug, Clone)]
+pub struct OpenPortParams {
+    /// 波特率
+    pub baud_rate: u32,
+    /// 数据位
+    pub data_bits: serialport::DataBits,
+    /// 流控
+    pub flow_control: serialport::FlowControl,
+    /// 校验位
+    pub parity: serialport::Parity,
+    /// 停止位
+    pub stop_bits: serialport::StopBits,
+    /// 超时时间
+    pub timeout: Duration,
+}
+
+impl Default for OpenPortParams {
+    fn default() -> Self {
+        Self {
+            baud_rate: 115200,
+            data_bits: serialport::DataBits::Eight,
+            flow_control: serialport::FlowControl::None,
+            parity: serialport::Parity::None,
+            stop_bits: serialport::StopBits::One,
+            timeout: Duration::from_millis(100),
+        }
+    }
+}
+
 struct PortContext {
     port: Arc<Mutex<Box<dyn SerialPort>>>,
     should_run: Arc<AtomicBool>,
@@ -27,36 +57,34 @@ pub struct SerialManager {
     tx: Option<mpsc::Sender<SerialEvent>>,
 }
 
-impl SerialManager {
-    pub fn new() -> Self {
+impl Default for SerialManager {
+    fn default() -> Self {
         Self {
             ports: Arc::new(Mutex::new(HashMap::new())),
             tx: None,
         }
     }
+}
 
-    pub fn open(
-        &self, 
-        port_name: &str, 
-        baud_rate: u32,
-        data_bits: serialport::DataBits,
-        flow_control: serialport::FlowControl,
-        parity: serialport::Parity,
-        stop_bits: serialport::StopBits,
-        timeout: Duration,
-    ) -> Result<()> {
+impl SerialManager {
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn open(&self, port_name: &str, params: OpenPortParams) -> Result<()> {
         let mut ports_map = self.ports.lock().unwrap();
 
         if ports_map.contains_key(port_name) {
             return Err(anyhow!("Port {} is already open", port_name));
         }
 
-        let port = serialport::new(port_name, baud_rate)
-            .data_bits(data_bits)
-            .flow_control(flow_control)
-            .parity(parity)
-            .stop_bits(stop_bits)
-            .timeout(timeout)
+        let port = serialport::new(port_name, params.baud_rate)
+            .data_bits(params.data_bits)
+            .flow_control(params.flow_control)
+            .parity(params.parity)
+            .stop_bits(params.stop_bits)
+            .timeout(params.timeout)
             .open()
             .map_err(|e| anyhow!("Failed to open port: {}", e))?;
 
@@ -160,7 +188,7 @@ impl SerialManager {
             info!("[{}] Read thread exited", port_name_owned);
         });
 
-        info!("Opened serial port: {} at {}", port_name, baud_rate);
+        info!("Opened serial port: {} at {}", port_name, params.baud_rate);
         Ok(())
     }
 

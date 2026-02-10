@@ -29,7 +29,7 @@ pub struct Com0comManager {
     admin_token: String,
 }
 
-const CREATE_NO_WINDOW: u32 = 0x08000000;
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 impl Com0comManager {
     /// 创建管理器实例，自动检测 com0com 安装路径
@@ -200,6 +200,7 @@ impl Com0comManager {
                 
                 // 等待服务启动 (简单的重试机制)
                 let mut retries = 10;
+                #[allow(unused_assignments)]
                 let mut last_err = None;
                 loop {
                     std::thread::sleep(std::time::Duration::from_millis(500));
@@ -244,12 +245,10 @@ impl Com0comManager {
 
         if resp.success {
             Ok(resp.stdout)
+        } else if let Some(err) = resp.error {
+            Err(anyhow!("Admin Service Error: {}", err))
         } else {
-             if let Some(err) = resp.error {
-                 Err(anyhow!("Admin Service Error: {}", err))
-             } else {
-                 Err(anyhow!("setupc failed via Admin Service: {}", resp.stderr))
-             }
+            Err(anyhow!("setupc failed via Admin Service: {}", resp.stderr))
         }
     }
 
@@ -276,7 +275,7 @@ impl Com0comManager {
         );
 
         let status = Command::new("powershell")
-            .args(&["-NoProfile", "-Command", &ps_script])
+            .args(["-NoProfile", "-Command", &ps_script])
             .creation_flags(0x08000000) // CREATE_NO_WINDOW
             .status()
             .context("Failed to trigger UAC via PowerShell")?;
@@ -350,12 +349,11 @@ impl Com0comManager {
                                      // Let's just track found candidates.
                                      port_name = val.to_string();
                                  }
-                             } else if key == "RealPortName" {
-                                 if val != "-" {
+                             } else if key == "RealPortName"
+                                 && val != "-" {
                                      port_name = val.to_string();
                                      break; // Found the "Real" name, stop looking for this line
                                  }
-                             }
                          }
                     }
                 }
@@ -390,10 +388,10 @@ impl Com0comManager {
 
     /// 解析 CNC 前缀，返回 (pair_id, is_port_a)
     fn parse_cnc_prefix(prefix: &str) -> Option<(u32, bool)> {
-        if prefix.starts_with("CNCA") {
-            prefix[4..].parse::<u32>().ok().map(|id| (id, true))
-        } else if prefix.starts_with("CNCB") {
-            prefix[4..].parse::<u32>().ok().map(|id| (id, false))
+        if let Some(stripped) = prefix.strip_prefix("CNCA") {
+            stripped.parse::<u32>().ok().map(|id| (id, true))
+        } else if let Some(stripped) = prefix.strip_prefix("CNCB") {
+            stripped.parse::<u32>().ok().map(|id| (id, false))
         } else {
             None
         }

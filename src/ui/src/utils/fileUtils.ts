@@ -19,7 +19,7 @@ export async function readTextFileWithEncoding(
     try {
         const decoder = new TextDecoder('utf-8', { fatal: true });
         return decoder.decode(bytes);
-    } catch (e) {
+    } catch {
         // If UTF-8 fails, try GBK
         // Note: 'gbk' support depends on the environment (Browser/WebView2 supports it)
         try {

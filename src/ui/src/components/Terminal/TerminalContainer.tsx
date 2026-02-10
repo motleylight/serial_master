@@ -541,7 +541,7 @@ export const TerminalContainer = ({ logs, setLogs, onClear, config, onConfigChan
         return highlightRules ? JSON.stringify(highlightRules) : '';
     }, [highlightRules]);
 
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+     
     const [initialScrollDone, setInitialScrollDone] = useState(false);
 
     // 当容器宽度变化时清空缓存

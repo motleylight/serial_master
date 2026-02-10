@@ -259,7 +259,7 @@ function useAppConfigState() {
 
                         setConfig(prev => {
                             // MIGRATION: Convert legacy files config to new unified structure
-                            let newFilesConfig: FilesConfig = { ...prev.files };
+                            const newFilesConfig: FilesConfig = { ...prev.files };
 
                             if (parsed.files) {
                                 // 1. Legacy: files.commands = string (active path)

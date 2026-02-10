@@ -31,11 +31,19 @@ pub struct PortSharingManager {
     /// 当前共享状态
     status: SharingStatus,
     /// 运行标志 (用于停止桥接线程)
+    #[allow(dead_code)]
     running: Arc<AtomicBool>,
+}
+
+impl Default for PortSharingManager {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl PortSharingManager {
     /// 创建新的共享管理器
+    #[must_use]
     pub fn new() -> Self {
         let com0com = Com0comManager::new().ok();
 

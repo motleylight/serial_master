@@ -143,7 +143,7 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 // Explicitly shutdown Admin Service on exit
                 let _ = std::thread::spawn(|| {
-                     use serial_util::core::ipc::{AdminRequest, AdminResponse};
+                     use serial_util::core::ipc::AdminRequest;
                      use std::net::TcpStream;
                      if let Ok(mut stream) = TcpStream::connect("127.0.0.1:56789") {
                          let req = AdminRequest::Shutdown;

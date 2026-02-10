@@ -2,7 +2,7 @@ use anyhow::{Result, anyhow};
 use std::io::Write;
 use std::process::Command;
 use std::os::windows::process::CommandExt;
-use std::net::{TcpListener, TcpStream};
+use std::net::TcpListener;
 use super::ipc::{AdminRequest, AdminResponse};
 
 const ADMIN_PORT: u16 = 56789;
@@ -132,7 +132,7 @@ impl AdminService {
 fn is_process_running(pid: u32) -> bool {
     let filter = format!("PID eq {}", pid);
     let output = std::process::Command::new("tasklist")
-        .args(&["/FI", &filter, "/NH"])
+        .args(["/FI", &filter, "/NH"])
         .creation_flags(0x08000000) // CREATE_NO_WINDOW
         .output();
 

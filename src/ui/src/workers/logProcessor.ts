@@ -8,7 +8,7 @@ export type SerialData = Uint8Array | number[];
 
 export interface WorkerMessage {
     type: 'DATA' | 'CONFIG' | 'CLEAR';
-    payload: any;
+    payload: SerialData | Partial<LogProcessorConfig>;
     context?: { portId: string };
 }
 
@@ -27,7 +27,7 @@ export interface DisplayBlock {
 let currentConfig: LogProcessorConfig = { viewMode: 'ASCII' };
 
 // Buffer for partial data per port
-let partialBuffers: Map<string, number[]> = new Map();
+const partialBuffers = new Map<string, number[]>();
 
 let currentContext: { portId: string } | undefined;
 
@@ -37,7 +37,7 @@ self.onmessage = (e: MessageEvent<WorkerMessage>) => {
 
     switch (type) {
         case 'CONFIG':
-            currentConfig = { ...currentConfig, ...payload };
+            currentConfig = { ...currentConfig, ...(payload as Partial<LogProcessorConfig>) };
             break;
         case 'CLEAR':
             if (context?.portId) {
@@ -47,7 +47,7 @@ self.onmessage = (e: MessageEvent<WorkerMessage>) => {
             }
             break;
         case 'DATA':
-            processData(payload, context?.portId);
+            processData(payload as SerialData, context?.portId);
             break;
     }
 };

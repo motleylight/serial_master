@@ -38,13 +38,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     println!("2. Opening COM8 at 115200 baud...");
     match manager.open(
-        "COM8", 
-        115200,
-        serialport::DataBits::Eight,
-        serialport::FlowControl::None,
-        serialport::Parity::None,
-        serialport::StopBits::One,
-        std::time::Duration::from_millis(100)
+        "COM8",
+        serial_util::core::serial_manager::OpenPortParams {
+            baud_rate: 115200,
+            data_bits: serialport::DataBits::Eight,
+            flow_control: serialport::FlowControl::None,
+            parity: serialport::Parity::None,
+            stop_bits: serialport::StopBits::One,
+            timeout: std::time::Duration::from_millis(100),
+        }
     ) {
         Ok(_) => println!("   Successfully opened COM8"),
         Err(e) => {
@@ -57,13 +59,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("3. Sending test data...");
     let test_data = b"Hello from SerialUtil backend!";
 
-    match manager.write(test_data).await {
+    match manager.write("COM8", test_data).await {
         Ok(_) => println!("   Successfully sent {} bytes", test_data.len()),
         Err(e) => println!("   Failed to send data: {}", e),
     }
 
     println!("4. Closing port...");
-    match manager.close() {
+    match manager.close("COM8") {
         Ok(_) => println!("   Port closed"),
         Err(e) => println!("   Error closing port: {}", e),
     }

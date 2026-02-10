@@ -166,7 +166,7 @@ export function CommandEditor({ content, setContent, onSend, onLog, connected, w
             }
         };
 
-        for (let line of lines) {
+        for (const line of lines) {
             const trimmed = line.trim();
             if (trimmed.startsWith('```')) {
                 if (inScriptBlock) {

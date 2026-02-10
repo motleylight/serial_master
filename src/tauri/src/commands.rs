@@ -86,7 +86,7 @@ fn get_win32_port_names() -> HashMap<String, String> {
         use std::os::windows::process::CommandExt;
         
         let output = std::process::Command::new("powershell")
-            .args(&["-NoProfile", "-Command", "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Get-CimInstance Win32_SerialPort | Select-Object DeviceID, Name | ConvertTo-Json"])
+            .args(["-NoProfile", "-Command", "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Get-CimInstance Win32_SerialPort | Select-Object DeviceID, Name | ConvertTo-Json"])
             .creation_flags(0x08000000) // CREATE_NO_WINDOW
             .output();
 
@@ -189,27 +189,29 @@ pub async fn connect(
 ) -> Result<(), String> {
     // Note: SerialManager now handles its own locking per-port internally in terms of Map access, 
     // but the struct itself is mutex guarded by Tauri manager.
-    let mut manager = state.lock().await; // Lock the manager wrapper
+    let manager = state.lock().await; // Lock the manager wrapper
     let (data_bits, flow_control, parity, stop_bits) = config.to_params()?;
     
     // Use configured timeout, default to 10ms if not explicitly set (though serde default handles it)
     let timeout = if config.timeout == 0 { 10 } else { config.timeout };
 
     manager.open(
-        &config.port_name, 
-        config.baud_rate,
-        data_bits,
-        flow_control,
-        parity,
-        stop_bits,
-        std::time::Duration::from_millis(timeout)
+        &config.port_name,
+        serial_util::core::serial_manager::OpenPortParams {
+            baud_rate: config.baud_rate,
+            data_bits,
+            flow_control,
+            parity,
+            stop_bits,
+            timeout: std::time::Duration::from_millis(timeout),
+        }
     ).map_err(to_string_err)?;
     Ok(())
 }
 
 #[tauri::command]
 pub async fn disconnect(state: State<'_, Mutex<SerialManager>>, port_name: String) -> Result<(), String> {
-    let mut manager = state.lock().await;
+    let manager = state.lock().await;
     manager.close(&port_name).map_err(to_string_err)?;
     Ok(())
 }
@@ -315,7 +317,7 @@ pub async fn start_port_sharing(
     serial_manager: State<'_, Mutex<SerialManager>>,
     physical_port: String,
     virtual_pair_ids: Vec<u32>,
-    baud_rate: Option<u32>
+    _baud_rate: Option<u32>
 ) -> Result<(), String> {
     // 1. Get Virtual Port Name & Update Status (Manager)
     let mut manager = state.lock().await;

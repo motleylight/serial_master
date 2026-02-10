@@ -8,6 +8,12 @@ pub struct ScriptManager {
     pub rx_cmd: Arc<Mutex<Option<String>>>,
 }
 
+impl Default for ScriptManager {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ScriptManager {
     pub fn new() -> Self {
         Self {

@@ -62,7 +62,7 @@ export const useSerialStore = create<SerialStoreState>((set) => ({
     }),
 
     removePort: (id) => set((state) => {
-        const { [id]: removed, ...rest } = state.ports;
+        const { [id]: _, ...rest } = state.ports;
         // If active port is removed, pick another or null
         let nextActive = state.activePortId;
         if (state.activePortId === id) {

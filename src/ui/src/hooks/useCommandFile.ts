@@ -21,7 +21,11 @@ export function useCommandFile(filePath: string) {
     // Ref to track latest content for flush-saving
     const contentRef = useRef(content);
     const loadedPathRef = useRef<string | null>(null);
-    contentRef.current = content;
+
+    // Update ref in effect to avoid render phase mutation
+    useEffect(() => {
+      contentRef.current = content;
+    }, [content]);
 
     // 1. Load & Migration Logic
     useEffect(() => {
@@ -41,7 +45,7 @@ export function useCommandFile(filePath: string) {
                 let fileContent = '';
                 try {
                     fileContent = await readTextFileWithEncoding(filePath);
-                } catch (e) {
+                } catch {
                     // Fallback for default files
                     if (filePath === 'commands.md' || filePath === 'commands.txt' || (!filePath.includes('/') && !filePath.includes('\\'))) {
                         if (await exists(filePath, { baseDir: BaseDirectory.Resource })) {
@@ -110,7 +114,7 @@ export function useCommandFile(filePath: string) {
                         if (filePath === 'commands.md' || filePath === 'commands.txt' || (!filePath.includes('/') && !filePath.includes('\\'))) {
                             try {
                                 await mkdir('', { baseDir: BaseDirectory.Resource, recursive: true });
-                            } catch (e) { /* ignore */ }
+                            } catch { /* ignore */ }
                             await writeTextFile(filePath, textToSave, { baseDir: BaseDirectory.Resource });
                         } else {
                             await writeTextFile(filePath, textToSave);
@@ -142,7 +146,7 @@ export function useCommandFile(filePath: string) {
                     // Try to Create Dir blindly
                     try {
                         await mkdir('', { baseDir: BaseDirectory.Resource, recursive: true });
-                    } catch (e) { /* ignore */ }
+                    } catch { /* ignore */ }
 
                     await writeTextFile(filePath, debouncedContent, { baseDir: BaseDirectory.Resource });
                 } else {
