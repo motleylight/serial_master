@@ -20,6 +20,14 @@
       "log": "log(msg)",
       "cmd": "cmd[i]"
     },
+    "apiDescriptions": {
+      "send": "Serial send API. data can be a byte array, a string, or a command object such as cmd[i]. Command objects use isHex to choose text or hex sending.",
+      "recv": "Serial receive API. Waits for data and returns a String, or null on timeout.",
+      "recvHex": "Serial receive API. Waits for data and returns a Uint8Array, or null on timeout.",
+      "delay": "Wait helper. For example, delay(1000).",
+      "log": "Log helper. Prints a SYS message to the serial log.",
+      "cmd": "Command object list. Each item includes name, command, isHex, and isScript."
+    },
     "examples": {
       "sendWait": "1. Send & Wait (AT Command)",
       "loopCommands": "2. Loop Commands",

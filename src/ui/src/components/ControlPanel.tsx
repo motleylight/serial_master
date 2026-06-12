@@ -8,6 +8,7 @@ import { PortSharingToggle } from "./PortSharingToggle";
 import { SendConfig, UiConfig } from "../hooks/useAppConfig";
 import { ScriptService } from "../services/ScriptService";
 import { useI18n } from "../i18n/hooks";
+import { encodeManualInput } from "../lib/commandEncoding";
 
 import { TerminalConfig } from "../hooks/useAppConfig";
 
@@ -176,27 +177,7 @@ export function ControlPanel({
         setHistoryIndex(-1);
 
         try {
-            let data: Uint8Array;
-            // Use local isHex which reflects terminalConfig.hexMode
-            if (isHex) {
-                const cleanHex = input.replace(/[^0-9A-Fa-f]/g, '');
-                if (cleanHex.length % 2 !== 0) {
-                    console.error(t('components:ControlPanel.invalidHexError'));
-                    // Could add toast here
-                    return;
-                }
-                const bytes = new Uint8Array(cleanHex.length / 2);
-                for (let i = 0; i < cleanHex.length; i += 2) {
-                    bytes[i / 2] = parseInt(cleanHex.substring(i, i + 2), 16);
-                }
-                data = bytes;
-            } else {
-                let textToSend = input;
-                if (appendMode === 'CR') textToSend += '\r';
-                if (appendMode === 'LF') textToSend += '\n';
-                if (appendMode === 'CRLF') textToSend += '\r\n';
-                data = new TextEncoder().encode(textToSend);
-            }
+            const data = encodeManualInput(input, isHex, appendMode);
             onSend(data);
             setInput('');
         } catch (error) {

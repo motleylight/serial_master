@@ -21,12 +21,12 @@
       "cmd": "cmd[i]"
     },
     "apiDescriptions": {
-      "send": "串口发送接口。data可以是数组或者字符串。字符串可以是ascii文本（以ascii文本形式发送），也可以是本程序自定义标记格式 \"*AA BB*\"（以十六进制形式发送）",
+      "send": "串口发送接口。data 可以是字节数组、字符串，或 cmd[i] 这样的命令对象。命令对象会根据 isHex 自动决定按文本或十六进制发送。",
       "recv": "串口接收接口。等待数据并返回 String（超时返回 null）",
       "recvHex": "串口接收接口。等待数据并返回 Uint8Array（超时返回 null）",
       "delay": "等待接口。（例如 delay(1000)）",
       "log": "日志接口：打印到串口日志，以SYS消息的形式",
-      "cmd": "list变量。用于访问命令管理器中定义的命令"
+      "cmd": "命令对象列表。每项包含 name、command、isHex 和 isScript"
     },
     "examples": {
       "sendWait": "1. 一发一收",

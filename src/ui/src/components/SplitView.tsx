@@ -8,6 +8,8 @@ import { SerialService, SerialPortInfo } from '../services/ipc';
 import { CommandInput, AutocompleteItem } from './CommandInput';
 import { CommandMini } from './CommandMini';
 import { useI18n } from '../i18n/hooks';
+import type { SavedCommand } from '../lib/command-utils';
+import { encodeSavedCommand, encodeTextPayload } from '../lib/commandEncoding';
 
 interface SplitViewProps {
     ports: Record<string, PortState>;
@@ -16,7 +18,7 @@ interface SplitViewProps {
     onClearLogs?: (portId: string) => void;
     savedPanes?: SplitPaneConfig[];
     onPanesChange?: (panes: SplitPaneConfig[]) => void;
-    commands?: string[];
+    commands?: SavedCommand[];
     commandContent?: string;
     setContent?: (val: string) => void;
     appendMode?: 'None' | 'CR' | 'LF' | 'CRLF';
@@ -42,6 +44,7 @@ interface SplitViewProps {
 interface SplitPaneState {
     portId: string | null;
     inputValue: string;
+    selectedSuggestion: AutocompleteItem | null;
     localConfig: TerminalConfig;
     miniVisible: boolean;
     miniCollapsed: boolean;
@@ -95,8 +98,11 @@ export function SplitView({
     };
 
     // Build suggestions from commands and history
+    const commandLookup = new Map(commands.map((cmd) => [cmd.id, cmd]));
     const suggestions: AutocompleteItem[] = [
-        ...commands.map((cmd, i) => ({ id: `cmd-${i}`, text: cmd, type: 'command' as const })),
+        ...commands
+            .filter(cmd => !cmd.isScript)
+            .map((cmd) => ({ id: cmd.id, text: cmd.command, type: 'command' as const, isHex: cmd.isHex })),
         ...inputHistory.map((h, i) => ({ id: `his-${i}`, text: h, type: 'history' as const }))
     ];
 
@@ -117,6 +123,7 @@ export function SplitView({
             initial.push({
                 portId: initialPorts[i]?.portId || null,
                 inputValue: '',
+                selectedSuggestion: null,
                 localConfig: initialPorts[i]?.config || createDefaultConfig(),
                 miniVisible: initialPorts[i]?.commandMiniVisible ?? false, // 与保存的配置默认值一致
                 miniCollapsed: initialPorts[i]?.commandMiniCollapsed ?? false, // 与保存的配置默认值一致
@@ -171,6 +178,7 @@ export function SplitView({
         const newPanes: SplitPaneState[] = savedPanes.map(p => ({
             portId: p.portId || null,
             inputValue: '',
+            selectedSuggestion: null,
             localConfig: p.config || createDefaultConfig(),
             miniVisible: p.commandMiniVisible ?? false, // 与保存的配置默认值一致
             miniCollapsed: p.commandMiniCollapsed ?? false, // 与保存的配置默认值一致
@@ -214,6 +222,7 @@ export function SplitView({
         setPanes(prev => [...prev, {
             portId: null,
             inputValue: '',
+            selectedSuggestion: null,
             localConfig: createDefaultConfig(),
             miniVisible: false, // 与保存的配置默认值一致
             miniCollapsed: false, // 与保存的配置默认值一致
@@ -229,7 +238,14 @@ export function SplitView({
         const port = ports[pane.portId];
         if (!port?.connected) return;
 
-        const data = new TextEncoder().encode(sendText + '\n');
+        const selectedCommand = pane.selectedSuggestion?.type === 'command'
+            && pane.selectedSuggestion.text === sendText
+            ? commandLookup.get(pane.selectedSuggestion.id)
+            : undefined;
+
+        const data = selectedCommand
+            ? encodeSavedCommand(selectedCommand, appendMode)
+            : encodeTextPayload(sendText, appendMode);
 
         if (onSend) {
             onSend(pane.portId, data);
@@ -439,8 +455,9 @@ export function SplitView({
 
                             <CommandInput
                                 value={pane.inputValue}
-                                onChange={(val) => updatePane(index, { inputValue: val })}
+                                onChange={(val) => updatePane(index, { inputValue: val, selectedSuggestion: null })}
                                 onSend={(val) => handleSend(index, val)}
+                                onSelectSuggestion={(item) => updatePane(index, { selectedSuggestion: item })}
                                 disabled={!port?.connected}
                                 suggestions={suggestions}
                                 placeholder="Send..."

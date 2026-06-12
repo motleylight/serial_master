@@ -49,25 +49,6 @@ function App() {
   // Load and Parse Commands File
   const { content: commandContent, setContent: setCommandContent, parsedCommands } = useCommandFile(config.files.commands.path);
 
-  // Extract command strings for autocomplete (exclude scripts for now or include them?)
-  // SplitView expects string[].
-  const commandStrings = parsedCommands
-    .filter(c => !c.isScript) // Filter out scripts for simple autocomplete? Or keep them? User said "commands file commands".
-    .map(c => c.isHex ? `*${c.command}*` : c.command); // Format hex as *AA BB* so it sends correctly if SplitView supports it?
-  // Wait, SplitView input sends text. If I put *AA BB*, will it be parsed as hex?
-  // In CommandGrid execution: `executeCommand` handles hex parsing if `isHex` is true.
-  // In SplitView `handleSend`:
-  // `const data = new TextEncoder().encode(sendText + '\n');`
-  // It sends as TEXT. It does NOT support Hex parsing like *AA BB*.
-  // So if I autocomplete *AA BB*, it will send string "*AA BB*".
-  // This might be a limitation of SplitView.
-  // But user just asks for autocomplete.
-  // I will provide the raw command strings.
-  // If the user selects a hex command "AA BB", it sends "AA BB" as text?
-  // Yes, SplitView currently seems to only support text send.
-  // That's a separate issue. For now, just providing autocomplete strings.
-
-
   // Initialize Default Port from Config
   useEffect(() => {
     // If store is empty, init a default port from config
@@ -612,7 +593,7 @@ function App() {
               onPanesChange={(panes) => updateLayoutConfig({ splitPanes: panes })}
               layoutMode={layoutMode}
               inputHistory={uiConfig.inputHistory || []}
-              commands={commandStrings}
+              commands={parsedCommands}
               commandContent={commandContent}
               setContent={setCommandContent}
               appendMode={config.send.appendMode}

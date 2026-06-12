@@ -6,6 +6,7 @@ import { useScriptRunner } from '../hooks/useScriptRunner';
 import { SerialService } from '../services/ipc';
 import { useParsedCommands } from '../hooks/useParsedCommands';
 import { SavedCommand } from '../lib/command-utils';
+import { encodeSavedCommand } from '../lib/commandEncoding';
 import { useI18n } from '../i18n/hooks';
 
 import {
@@ -208,43 +209,14 @@ export function CommandMini({
     const executeCommand = (cmd: SavedCommand) => {
         // Scripts: Run via runner
         if (cmd.isScript) {
-            runScript(cmd.command, commands.map(c => c.isHex ? `*${c.command}*` : c.command));
+            runScript(cmd.command, commands);
             return;
         }
 
         if (!connected) return;
 
         try {
-            let data: Uint8Array;
-            let isHexCommand = cmd.isHex;
-            let commandText = cmd.command;
-
-            // Auto-detect *AA BB* hex format if not explicitly hex
-            if (!isHexCommand && commandText.trim().startsWith('*') && commandText.trim().endsWith('*') && commandText.length > 2) {
-                isHexCommand = true;
-                commandText = commandText.trim().slice(1, -1);
-            }
-
-            if (isHexCommand) {
-                // Parse hex string
-                const cleanHex = commandText.replace(/[^0-9A-Fa-f]/g, '');
-                if (cleanHex.length % 2 !== 0) {
-                    console.error('Invalid hex string');
-                    return;
-                }
-                const bytes = new Uint8Array(cleanHex.length / 2);
-                for (let i = 0; i < cleanHex.length; i += 2) {
-                    bytes[i / 2] = parseInt(cleanHex.substring(i, i + 2), 16);
-                }
-                data = bytes;
-            } else {
-                // Text command with append mode
-                let textToSend = cmd.command; // Use original text for normal commands
-                if (appendMode === 'CR') textToSend += '\r';
-                if (appendMode === 'LF') textToSend += '\n';
-                if (appendMode === 'CRLF') textToSend += '\r\n';
-                data = new TextEncoder().encode(textToSend);
-            }
+            const data = encodeSavedCommand(cmd, appendMode);
 
             onSend(data);
         } catch (error) {

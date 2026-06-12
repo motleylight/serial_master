@@ -3,6 +3,7 @@ import { Send } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { HexSwitch } from './ui/HexSwitch';
 import { useI18n } from '../i18n/hooks';
+import { encodeManualInput } from '../lib/commandEncoding';
 
 interface InputAreaProps {
     onSend: (data: Uint8Array | number[]) => void;
@@ -33,28 +34,7 @@ export function InputArea({ onSend, connected }: InputAreaProps) {
         setHistoryIndex(-1);
 
         try {
-            let data: Uint8Array;
-            if (isHex) {
-                // Remove spaces and validate
-                const cleanHex = input.replace(/[^0-9A-Fa-f]/g, '');
-                if (cleanHex.length % 2 !== 0) {
-                    // TODO: Show error in UI
-                    console.error(t('components:InputArea.invalidHexError'));
-                    return;
-                }
-                const bytes = new Uint8Array(cleanHex.length / 2);
-                for (let i = 0; i < cleanHex.length; i += 2) {
-                    bytes[i / 2] = parseInt(cleanHex.substring(i, i + 2), 16);
-                }
-                data = bytes;
-            } else {
-                let textToSend = input;
-                if (appendMode === 'CR') textToSend += '\r';
-                if (appendMode === 'LF') textToSend += '\n';
-                if (appendMode === 'CRLF') textToSend += '\r\n';
-
-                data = new TextEncoder().encode(textToSend);
-            }
+            const data = encodeManualInput(input, isHex, appendMode);
 
             onSend(data);
             setInput(''); // Clear after success

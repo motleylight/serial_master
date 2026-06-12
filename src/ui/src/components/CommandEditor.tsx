@@ -5,6 +5,8 @@ import { SerialService } from '../services/ipc';
 import { Loader2, Square, HelpCircle, X, ChevronDown, ChevronRight } from 'lucide-react';
 import { createRoot } from 'react-dom/client';
 import { useI18n } from '../i18n/hooks';
+import { getWrappedHexContent, parseHexBytes, encodeTextPayload, type AppendMode, type ScriptCommandPayload } from '../lib/commandEncoding';
+import { parseCommands } from '../lib/command-utils';
 
 interface CommandEditorProps {
     content: string;
@@ -64,7 +66,7 @@ export function CommandEditor({ content, setContent, onSend, onLog, connected, w
         | { type: 'text'; data: Uint8Array }
         | { type: 'script'; data: string };
 
-    const parseCommandAtLine = (model: any, lineNumber: number, mode: string): ParseResult => {
+    const parseCommandAtLine = (model: any, lineNumber: number, mode: AppendMode): ParseResult => {
         const lineContent = model.getLineContent(lineNumber);
         const trimmed = lineContent.trim();
 
@@ -130,64 +132,29 @@ export function CommandEditor({ content, setContent, onSend, onLog, connected, w
         }
 
         // 2. Hex
-        if (trimmed.startsWith('*') && trimmed.endsWith('*') && trimmed.length > 1) {
-            const hexStr = trimmed.substring(1, trimmed.length - 1).trim();
-            const cleanHex = hexStr.replace(/[^0-9A-Fa-f]/g, '');
-            if (cleanHex.length % 2 !== 0) return { type: 'error', data: t('components:CommandEditor.errors.invalidHexLength') as string };
-
-            const bytes = new Uint8Array(cleanHex.length / 2);
-            for (let i = 0; i < cleanHex.length; i += 2) {
-                bytes[i / 2] = parseInt(cleanHex.substring(i, i + 2), 16);
+        const wrappedHex = getWrappedHexContent(trimmed);
+        if (wrappedHex !== null) {
+            try {
+                return { type: 'hex', data: parseHexBytes(wrappedHex) };
+            } catch {
+                return { type: 'error', data: t('components:CommandEditor.errors.invalidHexLength') as string };
             }
-            return { type: 'hex', data: bytes };
         }
 
         // 3. Fallback: Text
         if (trimmed.startsWith('```')) return { type: 'noop', data: null };
 
-        let textToSend = trimmed;
-        if (mode === 'CR') textToSend += '\r';
-        else if (mode === 'LF') textToSend += '\n';
-        else if (mode === 'CRLF') textToSend += '\r\n';
-
-        return { type: 'text', data: new TextEncoder().encode(textToSend) };
+        return { type: 'text', data: encodeTextPayload(trimmed, mode) };
     };
 
-    const getCommandsList = (fullContent: string): string[] => {
-        const lines = fullContent.split('\n');
-        const cmds: string[] = [];
-        let currentScript: string[] = [];
-        let inScriptBlock = false;
-
-        const flushScript = () => {
-            if (currentScript.length > 0) {
-                cmds.push(currentScript.join('\n'));
-                currentScript = [];
-            }
-        };
-
-        for (const line of lines) {
-            const trimmed = line.trim();
-            if (trimmed.startsWith('```')) {
-                if (inScriptBlock) {
-                    inScriptBlock = false;
-                    flushScript();
-                } else {
-                    inScriptBlock = true;
-                }
-                continue;
-            }
-
-            if (inScriptBlock) {
-                currentScript.push(line);
-                continue;
-            }
-
-            if (!trimmed || trimmed.startsWith('#')) continue;
-
-            cmds.push(trimmed);
-        }
-        return cmds;
+    const getCommandsList = (fullContent: string): ScriptCommandPayload[] => {
+        return parseCommands(fullContent).map(({ id, name, command, isHex, isScript }) => ({
+            id,
+            name,
+            command,
+            isHex,
+            isScript: !!isScript
+        }));
     };
 
     // --- Execution ---
@@ -591,10 +558,11 @@ if (resp) {
                                         <pre className="bg-muted p-2 rounded text-xs overflow-x-auto">
                                             {`\`\`\`js
 // ${t('components:CommandEditor.helpPanel.examples.loopCommands') as string}
-log("${t('components:CommandEditor.helpPanel.examples.loopCommandsComment1') as string} " + (cmd.length - 1) + " ${t('components:CommandEditor.helpPanel.examples.loopCommandsComment2') as string}");
+const items = cmd.filter(c => !c.isScript);
+log("${t('components:CommandEditor.helpPanel.examples.loopCommandsComment1') as string} " + items.length + " ${t('components:CommandEditor.helpPanel.examples.loopCommandsComment2') as string}");
 
-for(let i = 0; i < cmd.length - 1; i++) {
-    send(cmd[i] + "\\r\\n"); 
+for (const item of items) {
+    send(item); 
     delay(200); // ${t('components:CommandEditor.helpPanel.examples.loopCommandsComment3') as string}
 }
 log("${t('components:CommandEditor.helpPanel.examples.loopCommandsComment4') as string}");

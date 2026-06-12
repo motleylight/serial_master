@@ -31,6 +31,9 @@ export function parseCommands(content: string): SavedCommand[] {
             if (trimmed.startsWith('*') && trimmed.endsWith('*') && trimmed.length > 1) {
                 cmdIsHex = true;
                 cmdText = trimmed.slice(1, -1).trim();
+            } else if (trimmed.toLowerCase().startsWith('hex:')) {
+                cmdIsHex = true;
+                cmdText = trimmed.slice(4).trim();
             }
         }
 
@@ -82,6 +85,18 @@ export function parseCommands(content: string): SavedCommand[] {
             // We must preserve newlines inside the command
             if (currentCommand) currentCommand += '\n';
             currentCommand += line;
+        } else if (trimmed) {
+            currentName = 'Cmd';
+            currentId = `cmd-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+            currentCommand = line;
+            saveCommand();
+            currentName = '';
+            currentId = '';
+            currentCommand = '';
+            isHex = false;
+            isScript = false;
+            inCodeBlock = false;
+            inHexBlock = false;
         }
     }
 

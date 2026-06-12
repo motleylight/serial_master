@@ -6,12 +6,14 @@ export interface AutocompleteItem {
     id: string;
     text: string;
     type: 'command' | 'history';
+    isHex?: boolean;
 }
 
 interface CommandInputProps {
     value: string;
     onChange: (value: string) => void;
     onSend: (value: string) => void;
+    onSelectSuggestion?: (item: AutocompleteItem | null) => void;
     disabled?: boolean;
     placeholder?: string;
     suggestions: AutocompleteItem[];
@@ -22,6 +24,7 @@ export function CommandInput({
     value,
     onChange,
     onSend,
+    onSelectSuggestion,
     disabled,
     placeholder = "Send...",
     suggestions,
@@ -85,6 +88,7 @@ export function CommandInput({
                 e.preventDefault();
                 if (filteredSuggestions[selectedIndex]) {
                     onChange(filteredSuggestions[selectedIndex].text);
+                    onSelectSuggestion?.(filteredSuggestions[selectedIndex]);
                     setShowDropdown(false);
                     // Optional: send immediately after selecting
                     // onSend(filteredSuggestions[selectedIndex].text);
@@ -99,6 +103,7 @@ export function CommandInput({
                 e.preventDefault();
                 if (filteredSuggestions[selectedIndex]) {
                     onChange(filteredSuggestions[selectedIndex].text);
+                    onSelectSuggestion?.(filteredSuggestions[selectedIndex]);
                     setShowDropdown(false);
                 }
                 break;
@@ -118,6 +123,7 @@ export function CommandInput({
 
     const handleSuggestionClick = (item: AutocompleteItem) => {
         onChange(item.text);
+        onSelectSuggestion?.(item);
         setShowDropdown(false);
         inputRef.current?.focus();
     };
@@ -154,13 +160,20 @@ export function CommandInput({
                                     : "hover:bg-muted"
                             )}
                         >
-                            <span className={cn(
-                                "text-[9px] px-1 py-0.5 rounded",
-                                item.type === 'command'
-                                    ? "bg-blue-100 text-blue-700"
-                                    : "bg-gray-100 text-gray-600"
-                            )}>
-                                {item.type === 'command' ? t('components:CommandInput.commandLabel') : t('components:CommandInput.historyLabel')}
+                            <span className="flex items-center gap-1 shrink-0">
+                                <span className={cn(
+                                    "text-[9px] px-1 py-0.5 rounded",
+                                    item.type === 'command'
+                                        ? "bg-blue-100 text-blue-700"
+                                        : "bg-gray-100 text-gray-600"
+                                )}>
+                                    {item.type === 'command' ? t('components:CommandInput.commandLabel') : t('components:CommandInput.historyLabel')}
+                                </span>
+                                {item.isHex && (
+                                    <span className="text-[9px] px-1 py-0.5 rounded bg-amber-100 text-amber-700 font-mono">
+                                        HEX
+                                    </span>
+                                )}
                             </span>
                             <span className="truncate font-mono">{item.text}</span>
                         </div>

@@ -4,7 +4,7 @@ import { writeTextFile, exists, mkdir } from '@tauri-apps/plugin-fs';
 import { BaseDirectory } from '@tauri-apps/plugin-fs';
 import yaml from 'js-yaml';
 import { useDebounce } from './useDebounce';
-import { parseCommandFile, SavedCommand } from '../utils/commandParser';
+import { parseCommands, SavedCommand } from '../lib/command-utils';
 
 // Legacy Types for Migration
 interface LegacyStoredCommand {
@@ -53,7 +53,7 @@ export function useCommandFile(filePath: string) {
                         } else {
                             // Valid default file path but missing -> Create it
                             try {
-                                const defaultContent = `# 发送ASCII\nHELLO\n\n# 发送HEX\n*01 02 03 04*\n\n# 发送全部指令\n\`\`\`js\nfor(let i = 0; i < cmd.length - 1; i++) {\n    log(cmd[i] + "\\r\\n");\n    send(cmd[i] + "\\r\\n"); \n    delay(500); \n}\n\`\`\``;
+                                const defaultContent = `# 发送ASCII\nHELLO\n\n# 发送HEX\n*01 02 03 04*\n\n# 发送全部指令\n\`\`\`js\nfor (const item of cmd.filter(c => !c.isScript)) {\n    log(item.name || item.command);\n    send(item);\n    delay(500);\n}\n\`\`\``;
                                 await writeTextFile(filePath, defaultContent, { baseDir: BaseDirectory.Resource });
                                 fileContent = defaultContent;
                             } catch (e) {
@@ -129,7 +129,7 @@ export function useCommandFile(filePath: string) {
 
     // 2. Parse Content for usage
     useEffect(() => {
-        const commands = parseCommandFile(content);
+        const commands = parseCommands(content);
         setParsedCommands(commands);
     }, [content]);
 

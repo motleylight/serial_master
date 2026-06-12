@@ -5,6 +5,7 @@ import { useScriptRunner } from '../hooks/useScriptRunner';
 import { SerialService } from '../services/ipc';
 import { useParsedCommands } from '../hooks/useParsedCommands';
 import { SavedCommand } from '../lib/command-utils';
+import { encodeSavedCommand } from '../lib/commandEncoding';
 import { cn } from '../lib/utils';
 import { useI18n } from '../i18n/hooks';
 
@@ -278,27 +279,13 @@ export function CommandGrid({ content, setContent, onSend, onLog, connected, onA
 
     const executeCommand = (cmd: SavedCommand) => {
         if (cmd.isScript) {
-            runScript(cmd.command, commands.map(c => c.isHex ? `*${c.command}*` : c.command));
+            runScript(cmd.command, commands);
             return;
         }
 
         if (!connected) return;
         try {
-            let data: Uint8Array;
-            if (cmd.isHex) {
-                const cleanHex = cmd.command.replace(/[^0-9A-Fa-f]/g, '');
-                const bytes = new Uint8Array(cleanHex.length / 2);
-                for (let i = 0; i < cleanHex.length; i += 2) {
-                    bytes[i / 2] = parseInt(cleanHex.substring(i, i + 2), 16);
-                }
-                data = bytes;
-            } else {
-                let textToSend = cmd.command;
-                if (appendMode === 'CR') textToSend += '\r';
-                else if (appendMode === 'LF') textToSend += '\n';
-                else if (appendMode === 'CRLF') textToSend += '\r\n';
-                data = new TextEncoder().encode(textToSend);
-            }
+            const data = encodeSavedCommand(cmd, appendMode);
             onSend(data);
         } catch (e) {
             console.error("Command Execution Error", e);

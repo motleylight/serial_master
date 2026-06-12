@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
+import { encodeScriptSendData, type ScriptCommandPayload } from '../lib/commandEncoding';
 
 type ScriptStatus = 'idle' | 'running' | 'stopping' | 'error';
 
@@ -80,7 +81,10 @@ export function useScriptRunner({ onSend, onLog, onError }: UseScriptRunnerProps
             }
 
             if (type === 'cmd_init') {
-                cmd = data || [];
+                cmd = (data || []).map(item => {
+                    if (typeof item === 'string') return { command: item, isHex: false, isScript: false };
+                    return { ...item, text: item.command };
+                });
                 return;
             }
 
@@ -108,7 +112,7 @@ export function useScriptRunner({ onSend, onLog, onError }: UseScriptRunnerProps
         setStatus('idle');
     }, []);
 
-    const run = useCallback((code: string, commands: string[] = []) => {
+    const run = useCallback((code: string, commands: ScriptCommandPayload[] = []) => {
         terminate(); // Ensure clean state
 
         const blob = new Blob([workerCode], { type: 'application/javascript' });
@@ -123,30 +127,14 @@ export function useScriptRunner({ onSend, onLog, onError }: UseScriptRunnerProps
         worker.onmessage = (e) => {
             const { type, data, error } = e.data;
             if (type === 'send') {
-                // Convert data to Uint8Array if likely
-                // Worker sends whatever 'send' got.
-                let payload: Uint8Array;
-
-                if (typeof data === 'string') {
-                    const trimmed = data.trim();
-                    if (trimmed.startsWith('*') && trimmed.endsWith('*')) {
-                        // Hex String Parse (*AA BB*)
-                        const hex = trimmed.substring(1, trimmed.length - 1).replace(/[^0-9A-Fa-f]/g, '');
-                        payload = new Uint8Array(Math.ceil(hex.length / 2));
-                        for (let i = 0; i < hex.length; i += 2) {
-                            // Handle potential odd length by grabbing 2 or 1 char
-                            const chunk = hex.substring(i, i + 2);
-                            payload[i / 2] = parseInt(chunk, 16);
-                        }
-                    } else {
-                        payload = new TextEncoder().encode(data);
-                    }
-                } else if (Array.isArray(data)) {
-                    payload = new Uint8Array(data);
-                } else {
-                    payload = new Uint8Array(data); // Assume it's array-like or buffer
+                try {
+                    onSend(encodeScriptSendData(data));
+                } catch (err) {
+                    const message = err instanceof Error ? err.message : String(err);
+                    onError?.(message);
+                    terminate();
+                    setStatus('error');
                 }
-                onSend(payload);
             } else if (type === 'log') {
                 onLog?.(data);
             } else if (type === 'error') {
